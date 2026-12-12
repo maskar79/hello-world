@@ -43,8 +43,9 @@
           </p>
           <div class="formats dark">
             <a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}"><b>نسخة PDF</b><span class="fmt-price">${egp(b.price)}${usdTag(b.price)}</span><small>تحميل فوري بعد الدفع</small></a>
-            ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني داخل مصر مع بوسطة</small></a>` : printOut(b) ? `<div class="fmt-opt sold-out" aria-disabled="true"><b>نسخة مطبوعة</b><span class="fmt-price">نفدت مؤقتًا</span><small>متاحة قريبًا</small></div>` : ''}
+            ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني لكل محافظات مصر · داخل مصر فقط</small></a>` : printOut(b) ? `<div class="fmt-opt sold-out" aria-disabled="true"><b>نسخة مطبوعة</b><span class="fmt-price">نفدت مؤقتًا</span><small>متاحة قريبًا</small></div>` : ''}
           </div>
+          ${print(b) ? `<p class="ship-badge"><span class="ship-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1z"/><path d="M14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18" r="2" fill="currentColor"/><circle cx="17.5" cy="18" r="2" fill="currentColor"/></svg></span><span><b>شحن مجاني لكل محافظات مصر</b><small>للنسخ المطبوعة · الشحن داخل مصر فقط · خارج مصر؟ نسخة PDF تصلك فورًا أينما كنت</small></span></p>` : ''}
           ${bundle ? `<p class="bundle-line">أو ${TOGETHER[bundle.bookIds.length] || esc(bundle.title)}:
             <a href="/?add=${encodeURIComponent(bundle.id)}">PDF بـ ${egp(bundle.price)}</a>
             ${print(bundle) ? `· <a href="/?add=${encodeURIComponent(bundle.id)}:print">مطبوعة بـ ${egp(bundle.printPrice)}</a>` : ''}</p>` : ''}

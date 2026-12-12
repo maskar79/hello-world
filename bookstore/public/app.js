@@ -50,7 +50,10 @@
     const available = catalog.books.filter((b) => !isSoon(b));
     $('#availableChip').textContent = AVAILABLE[available.length] || 'نسخ PDF';
     $('#fan').innerHTML = available.slice(0, 3).map((b) => coverHtml(b, false)).join('');
-    if (catalog.books.some(printOn)) $('#formatNote').textContent = 'نسخة PDF تُحمَّل فورًا، أو نسخة مطبوعة تصلك مع بوسطة · شحن مجاني داخل مصر';
+    if (catalog.books.some(printOn)) {
+      $('#formatNote').textContent = 'نسخة PDF تُحمَّل فورًا من أي مكان، أو نسخة مطبوعة تصلك مع بوسطة داخل مصر';
+      $('#shipBadge').hidden = false;
+    }
     const bundle = catalog.bundles[0];
     if (bundle) {
       $('#heroBundle').textContent = bundleName(bundle);
@@ -93,7 +96,7 @@
       <div>
         ${save > 0 ? `<span class="save">وفّر ${egp(save)}</span>` : ''}
         <h2>${esc(bundleName(bundle))}</h2>
-        <p>${esc(bundle.subtitle)}: ملفات PDF تُحمَّل فور الدفع${printOn(bundle) ? '، أو نسخ مطبوعة بشحن مجاني داخل مصر' : ''}. ${esc(soon)}</p>
+        <p>${esc(bundle.subtitle)}: ملفات PDF تُحمَّل فور الدفع${printOn(bundle) ? '، أو نسخ مطبوعة بشحن مجاني لكل محافظات مصر' : ''}. ${esc(soon)}</p>
       </div>
       <div>
         <div class="big">${egp(bundle.price)} ${save > 0 ? `<span class="strike">${egp(full)}</span>` : ''}${usdTag(bundle.price)}</div>
@@ -108,7 +111,7 @@
   function formatChoice(b) {
     const opt = (key, name, price, note) => `<button class="fmt-opt${cart.includes(key) ? ' in-cart' : ''}" type="button" data-add="${esc(key)}">
         <b>${name}</b><span class="fmt-price">${egp(price)}${usdTag(price)}</span><small>${cart.includes(key) ? 'في السلة ✓' : note}</small></button>`;
-    return `<div class="formats">${opt(b.id, 'نسخة PDF', b.price, 'تحميل فوري بعد الدفع')}${printOn(b) ? opt(`${b.id}:print`, 'نسخة مطبوعة', b.printPrice, 'شحن مجاني داخل مصر مع بوسطة') : printOut(b) ? soldOutOpt() : ''}</div>`;
+    return `<div class="formats">${opt(b.id, 'نسخة PDF', b.price, 'تحميل فوري بعد الدفع')}${printOn(b) ? opt(`${b.id}:print`, 'نسخة مطبوعة', b.printPrice, 'شحن مجاني لكل محافظات مصر · داخل مصر فقط') : printOut(b) ? soldOutOpt() : ''}</div>`;
   }
 
   function openBook(id) {
