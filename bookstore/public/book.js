@@ -6,8 +6,6 @@
   const ar = (n) => Number(n).toLocaleString('ar-EG');
   const egp = (n) => `${ar(n)} ج.م`;
   const rich = (t) => esc(t).replace(/﴿[^﴾]*﴾/g, (m) => `<span class="q">${m}</span>`);
-  const PARTS = ['الجزء الأول', 'الجزء الثاني', 'الجزء الثالث', 'الجزء الرابع', 'الجزء الخامس', 'الجزء السادس'];
-  const TOGETHER = { 2: 'الجزءان معًا', 3: 'الأجزاء الثلاثة معًا', 4: 'الأجزاء الأربعة معًا', 5: 'الأجزاء الخمسة معًا' };
   const DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 
   const n = Number((location.pathname.match(/part-(\d+)/) || [])[1]);
@@ -23,7 +21,6 @@
   function render(c) {
     const b = c.books[n - 1];
     if (!b || b.status === 'soon') { location.replace('/'); return; }
-    const bundle = c.bundles.find((x) => x.bookIds.includes(b.id));
     samples = b.samples || [];
     usd = c.usd;
     printEnabled = !!c.printEnabled;
@@ -33,7 +30,7 @@
       <section class="book-hero"><div class="wrap">
         <div class="book-cover"><div class="cover"><img src="${esc(b.cover)}" alt="غلاف ${esc(b.title)}"></div></div>
         <div class="book-info">
-          <div class="card-top"><span class="chip">${PARTS[n - 1] || ''}</span></div>
+          <div class="card-top"><span class="chip">${esc(b.part || '')}</span></div>
           <h1>${esc(b.title)}</h1>
           <p class="book-sub">${esc(b.subtitle)}</p>
           <p class="book-meta">
@@ -46,9 +43,6 @@
             ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني لكل محافظات مصر · داخل مصر فقط</small></a>` : printOut(b) ? `<div class="fmt-opt sold-out" aria-disabled="true"><b>نسخة مطبوعة</b><span class="fmt-price">نفدت مؤقتًا</span><small>متاحة قريبًا</small></div>` : ''}
           </div>
           ${print(b) ? `<p class="ship-badge"><span class="ship-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1z"/><path d="M14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18" r="2" fill="currentColor"/><circle cx="17.5" cy="18" r="2" fill="currentColor"/></svg></span><span><b>شحن مجاني لكل محافظات مصر</b><small>للنسخ المطبوعة · الشحن داخل مصر فقط · خارج مصر؟ نسخة PDF تصلك فورًا أينما كنت</small></span></p>` : ''}
-          ${bundle ? `<p class="bundle-line">أو ${TOGETHER[bundle.bookIds.length] || esc(bundle.title)}:
-            <a href="/?add=${encodeURIComponent(bundle.id)}">PDF بـ ${egp(bundle.price)}</a>
-            ${print(bundle) ? `· <a href="/?add=${encodeURIComponent(bundle.id)}:print">مطبوعة بـ ${egp(bundle.printPrice)}</a>` : ''}</p>` : ''}
           <p class="secure-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg>دفع آمن ومشفّر عبر Paymob · الدفع بالجنيه المصري${usd ? '، والسعر بالدولار تقريبي' : ''}</p>
         </div>
       </div></section>
@@ -75,8 +69,8 @@
         ${b.quote ? `<div class="callout">«${esc(b.quote)}»</div>` : ''}
         ${b.highlights?.length ? `<h3>ماذا ستجد في الكتاب؟</h3><ul>${b.highlights.map((h) => `<li>${rich(h)}</li>`).join('')}</ul>` : ''}
         <div class="hero-actions about-buy">
-          <a class="btn primary" href="/?add=${encodeURIComponent(b.id)}">${esc(PARTS[n - 1] || 'الكتاب')} PDF · ${egp(b.price)}</a>
-          ${print(b) ? `<a class="btn" href="/?add=${encodeURIComponent(b.id)}:print">${esc(PARTS[n - 1] || 'الكتاب')} مطبوعًا · ${egp(b.printPrice)}</a>` : ''}
+          <a class="btn primary" href="/?add=${encodeURIComponent(b.id)}">${esc(b.part || 'الكتاب')} PDF · ${egp(b.price)}</a>
+          ${print(b) ? `<a class="btn" href="/?add=${encodeURIComponent(b.id)}:print">${esc(b.part || 'الكتاب')} مطبوعًا · ${egp(b.printPrice)}</a>` : ''}
         </div>
       </div></section>`;
   }

@@ -10,7 +10,7 @@ test('promo code rules', async (t) => {
   const { server, req } = await start(app);
   t.after(() => server.close());
   const quote = (code, items = ['book1']) => req('POST', '/api/quote', { items, promoCode: code });
-  const freeCheckout = (code) => req('POST', '/api/checkout', { items: ['bundle-all'], promoCode: code, customer });
+  const freeCheckout = (code) => req('POST', '/api/checkout', { items: ['bundle-1'], promoCode: code, customer });
 
   await t.test('single-use code works once, then is refused', async () => {
     assert.equal((await freeCheckout('once')).status, 200);

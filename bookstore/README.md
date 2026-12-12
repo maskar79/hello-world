@@ -97,8 +97,8 @@ GitHub → الريبو `hello-world` → **Settings** → في آخر الصف�
 ### ٢) ارفع ملفات الـ PDF على GitHub
 
 1. في الريبو، روح لفولدر `bookstore/private/books`. اتأكد إنك على فرع الموقع، مش الفرع الافتراضي.
-2. اضغط **Add file → Upload files**، واسحب الأربع ملفات.
-3. لازم الأسماء تكون بالظبط: `book1.pdf`، `book2.pdf`، `book3.pdf`، `book4.pdf` (أو اللي مكتوب في حقل `file` في `data/catalog.json`).
+2. اضغط **Add file → Upload files**، واسحب السبع ملفات.
+3. لازم الأسماء تكون بالظبط: `book1.pdf` لحد `book7.pdf` (أو اللي مكتوب في حقل `file` في `data/catalog.json`).
 4. اضغط **Commit changes**.
 
 حجم الملف الواحد لازم يكون أقل من 25MB لما الرفع يكون من موقع GitHub.

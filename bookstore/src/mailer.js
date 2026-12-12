@@ -3,7 +3,6 @@
 // With neither key set, nothing is sent (local testing prints a short note instead).
 const bosta = require('./bosta');
 
-const PARTS = ['الجزء الأول', 'الجزء الثاني', 'الجزء الثالث', 'الجزء الرابع', 'الجزء الخامس', 'الجزء السادس'];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const egp = (n) => `${Number(n).toLocaleString('ar-EG')} ج.م`;
@@ -32,10 +31,9 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
   const link = `${baseUrl}/order.html?id=${order.id}&t=${order.token}`;
   const firstName = String(order.customer.name || '').trim().split(/\s+/)[0] || '';
   const books = order.bookIds.map((id) => {
-    const i = catalog.books.findIndex((b) => b.id === id);
-    const b = catalog.books[i] || { title: id };
+    const b = catalog.books.find((x) => x.id === id) || { title: id };
     const cover = b.cover ? `${baseUrl}${b.cover.replace(/\.webp$/, '-email.jpg')}` : '';
-    return { title: b.title, subtitle: b.subtitle || '', part: PARTS[i] || '', cover };
+    return { title: b.title, subtitle: b.subtitle || '', part: b.part || '', cover };
   });
   const paid = order.total === 0 ? 'مجانًا' : egp(order.total);
   const waDigits = s.whatsapp.replace(/[^\d]/g, '');

@@ -14,9 +14,8 @@
   let quote = null;
 
   // ---------- rendering helpers ----------
-  const PARTS = ['الجزء الأول', 'الجزء الثاني', 'الجزء الثالث', 'الجزء الرابع', 'الجزء الخامس', 'الجزء السادس'];
-  const AVAILABLE = { 1: 'جزء واحد متاح الآن', 2: 'جزءان متاحان الآن', 3: 'ثلاثة أجزاء متاحة الآن', 4: 'أربعة أجزاء متاحة الآن', 5: 'خمسة أجزاء متاحة الآن' };
-  const TOGETHER = { 2: 'الجزءان معًا', 3: 'الأجزاء الثلاثة معًا', 4: 'الأجزاء الأربعة معًا', 5: 'الأجزاء الخمسة معًا', 6: 'الأجزاء الستة معًا' };
+  const COUNT = { 1: 'كتاب واحد', 2: 'كتابان', 3: 'ثلاثة كتب', 4: 'أربعة كتب', 5: 'خمسة كتب', 6: 'ستة كتب', 7: 'سبعة كتب', 8: 'ثمانية كتب', 9: 'تسعة كتب', 10: 'عشرة كتب' };
+  const PARTS_N = { 1: 'جزء واحد', 2: 'جزءان', 3: 'ثلاثة أجزاء', 4: 'أربعة أجزاء', 5: 'خمسة أجزاء', 6: 'ستة أجزاء', 7: 'سبعة أجزاء' };
   const isSoon = (b) => b && b.status === 'soon';
   // "≈ $9" under an EGP price, from the server's daily exchange rate (hidden if unavailable).
   const usdAmount = (egpValue) => {
@@ -24,12 +23,11 @@
     return v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v));
   };
   const usdTag = (egpValue) => (catalog?.usd && egpValue > 0 ? `<small class="usd"><bdi dir="ltr">≈ $${usdAmount(egpValue)}</bdi></small>` : '');
-  const partLabel = (b) => PARTS[catalog.books.indexOf(b)] || '';
+  const partLabel = (b) => b.part || '';
   const coverHtml = (b, lazy = true) =>
     `<div class="cover"><img src="${esc(b.cover || '')}" alt="غلاف ${esc(b.title)}"${lazy ? ' loading="lazy"' : ''}></div>`;
   // Quranic text between ﴿ ﴾ is set in the Quran typeface.
   const rich = (t) => esc(t).replace(/﴿[^﴾]*﴾/g, (m) => `<span class="q">${m}</span>`);
-  const bundleName = (bundle) => TOGETHER[bundle.bookIds.length] || bundle.title;
 
   const product = (id) =>
     catalog.books.find((b) => b.id === id) || catalog.bundles.find((b) => b.id === id);
@@ -48,20 +46,21 @@
   // ---------- page ----------
   function renderHero() {
     const available = catalog.books.filter((b) => !isSoon(b));
-    $('#availableChip').textContent = AVAILABLE[available.length] || 'نسخ PDF';
-    $('#fan').innerHTML = available.slice(0, 3).map((b) => coverHtml(b, false)).join('');
+    $('#availableChip').textContent = COUNT[available.length] ? `${COUNT[available.length]} متاحة الآن` : 'متاح الآن';
+    // Fan of covers: the first part of each series, then the next parts, three in all.
+    const firsts = (catalog.series || []).map((s) => available.find((b) => b.series === s.id)).filter(Boolean);
+    const fan = [...new Set([...firsts, ...available])].slice(0, 3);
+    $('#fan').innerHTML = fan.map((b) => coverHtml(b, false)).join('');
     if (catalog.books.some(printOn)) {
       $('#formatNote').textContent = 'نسخة PDF تُحمَّل فورًا من أي مكان، أو نسخة مطبوعة تصلك مع بوسطة داخل مصر';
       $('#shipBadge').hidden = false;
     }
-    const bundle = catalog.bundles[0];
-    if (bundle) {
-      $('#heroBundle').textContent = bundleName(bundle);
-      $('#heroBundle').dataset.add = bundle.id;
-      $('#heroLead').textContent = `رحلةٌ بين القرآن والعقل والتاريخ. اختر جزءًا لتقرأ نبذة عنه، أو احصل على ${bundleName(bundle)} بسعر خاص.`;
-    } else {
-      $('#heroBundle').hidden = true;
+    const series = catalog.series || [];
+    if (series.length > 1) {
+      $('#heroTitle').innerHTML = series.map((s, i) => `<span class="${i ? 'h1-small' : ''}">${esc(s.title)}</span>`).join('');
+      $('#heroLead').textContent = `${series.map((s) => `${s.title} في ${PARTS_N[catalog.books.filter((b) => b.series === s.id).length] || ''}`).join('، و')}. اختر كتابًا لتقرأ نبذة عنه، أو احصل على مجموعة بسعر خاص.`;
     }
+    $('#heroBundle').hidden = !catalog.bundles.length;
   }
 
   // Part label on the right, page count in small grey on the far left of the same line.
@@ -70,9 +69,17 @@
   const partUrl = (b) => `/part-${catalog.books.indexOf(b) + 1}`;
   const cardTop = (b) => `<div class="card-top"><span class="chip">${partLabel(b)}</span>${b.pages ? `<span class="pages">${b.pages.toLocaleString('ar-EG')} صفحة</span>` : ''}</div>`;
 
-  // Each card sits in a wrapper so the download count can go underneath, outside the card.
+  // Books grouped by series (title + grid); each card sits in a wrapper so the download count goes underneath.
   function renderBooks() {
-    $('#booksGrid').innerHTML = catalog.books.map((b) => `<div class="card-wrap">${isSoon(b)
+    const groups = (catalog.series || []).length
+      ? catalog.series.map((s) => ({ s, books: catalog.books.filter((b) => b.series === s.id) })).filter((g) => g.books.length)
+      : [{ s: null, books: catalog.books }];
+    $('#booksGrid').innerHTML = groups.map(({ s, books }) => `
+      ${s ? `<div class="series-head"><h3>${esc(s.title)}</h3><span>${PARTS_N[books.length] || ''}</span></div>` : ''}
+      <div class="grid">${books.map(card).join('')}</div>`).join('');
+  }
+  function card(b) {
+    return `<div class="card-wrap">${isSoon(b)
       ? `<div class="card soon">${coverHtml(b)}${cardTop(b)}
           <h3>${esc(b.title)}</h3><p class="sub">${esc(b.subtitle)}</p>
           <div class="row"><span class="soon-tag">قريبًا</span></div></div>`
@@ -83,28 +90,38 @@
             <span class="price">${egp(b.price)}<small class="fmt">PDF</small>${usdTag(b.price)}</span>
             ${printOn(b) ? `<span class="price">${egp(b.printPrice)}<small class="fmt">مطبوع</small>${usdTag(b.printPrice)}</span>` : ''}
           </div>
-          <span class="hint more">تفاصيل الكتاب ←</span></button>`}${isSoon(b) ? '' : dlCount(b)}</div>`).join('');
+          <span class="hint more">تفاصيل الكتاب ←</span></button>`}${isSoon(b) ? '' : dlCount(b)}</div>`;
   }
 
+  // The bundles, side by side: "المجموعة ١ · إسراءيل", "المجموعة ٢ · …", "المجموعة ٣ · المكتبة الكاملة".
   function renderBundle() {
-    const bundle = catalog.bundles[0];
-    if (!bundle) { $('#bundle').hidden = true; return; }
-    const full = bundle.bookIds.reduce((s, id) => s + (product(id)?.price || 0), 0);
-    const save = full - bundle.price;
-    const soon = catalog.books.filter(isSoon).map((b) => `${partLabel(b)} قريبًا.`).join(' ');
-    $('#bundleCard').innerHTML = `
-      <div>
-        ${save > 0 ? `<span class="save">وفّر ${egp(save)}</span>` : ''}
-        <h2>${esc(bundleName(bundle))}</h2>
-        <p>${esc(bundle.subtitle)}: ملفات PDF تُحمَّل فور الدفع${printOn(bundle) ? '، أو نسخ مطبوعة بشحن مجاني لكل محافظات مصر' : ''}. ${esc(soon)}</p>
-      </div>
-      <div>
-        <div class="big">${egp(bundle.price)} ${save > 0 ? `<span class="strike">${egp(full)}</span>` : ''}${usdTag(bundle.price)}</div>
-        <div class="bundle-buy">
-          <button class="btn dark" type="button" data-add="${esc(bundle.id)}">أضف المجموعة PDF</button>
-          ${printOn(bundle) ? `<button class="btn" type="button" data-add="${esc(bundle.id)}:print">المجموعة مطبوعة · ${egp(bundle.printPrice)}</button>` : ''}
+    if (!catalog.bundles.length) { $('#bundle').hidden = true; return; }
+    const biggest = Math.max(...catalog.bundles.map((x) => x.bookIds.length));
+    $('#bundleCards').innerHTML = catalog.bundles.map((bundle) => {
+      const books = bundle.bookIds.map(product).filter(Boolean);
+      const full = books.reduce((t, b) => t + b.price, 0);
+      const save = full - bundle.price;
+      const fullPrint = books.reduce((t, b) => t + (b.printPrice || 0), 0);
+      const best = catalog.bundles.length > 1 && bundle.bookIds.length === biggest;
+      return `<article class="bundle-card${best ? ' best' : ''}">
+        ${best ? '<span class="best-tag">الأوفر</span>' : ''}
+        <div class="stack">${books.slice(0, 4).map((b) => `<img src="${esc(b.cover)}" alt="" loading="lazy">`).join('')}</div>
+        <span class="chip">${esc(bundle.name || '')}</span>
+        <h3>${esc(bundle.label || bundle.title)}</h3>
+        <p class="sub">${esc(bundle.subtitle)}</p>
+        <div class="b-price">
+          <span class="big">${egp(bundle.price)}</span>
+          ${save > 0 ? `<span class="strike">${egp(full)}</span>` : ''}
+          <small class="fmt">PDF</small>${usdTag(bundle.price)}
         </div>
-      </div>`;
+        ${save > 0 ? `<span class="save">وفّر ${egp(save)}</span>` : ''}
+        <div class="bundle-buy">
+          <button class="btn dark" type="button" data-add="${esc(bundle.id)}">أضف PDF للسلة</button>
+          ${printOn(bundle) ? `<button class="btn" type="button" data-add="${esc(bundle.id)}:print">مطبوعة · ${egp(bundle.printPrice)}${fullPrint > bundle.printPrice ? ` <s>${egp(fullPrint)}</s>` : ''}</button>`
+            : printOut(bundle) ? '<span class="hint">النسخة المطبوعة نفدت مؤقتًا</span>' : ''}
+        </div>
+      </article>`;
+    }).join('');
   }
 
   // Two choices side by side: the PDF and (if on sale) the printed copy.
@@ -117,7 +134,6 @@
   function openBook(id) {
     const b = catalog.books.find((x) => x.id === id);
     if (!b || isSoon(b)) return; // nothing to show or buy yet
-    const bundle = catalog.bundles.find((x) => x.bookIds.includes(id));
     $('#bookDetail').innerHTML = `
       ${coverHtml(b, false)}
       <div>
@@ -129,9 +145,6 @@
         ${b.quote ? `<div class="callout">«${esc(b.quote)}»</div>` : ''}
         ${b.highlights?.length ? `<strong class="h">ماذا ستجد في الكتاب؟</strong><ul>${b.highlights.map((h) => `<li>${rich(h)}</li>`).join('')}</ul>` : ''}
         ${formatChoice(b)}
-        ${bundle ? `<p class="bundle-line">أو ${esc(bundleName(bundle))}:
-          <button class="link-btn" type="button" data-add="${esc(bundle.id)}">PDF بـ ${egp(bundle.price)}</button>
-          ${printOn(bundle) ? `· <button class="link-btn" type="button" data-add="${esc(bundle.id)}:print">مطبوعة بـ ${egp(bundle.printPrice)}</button>` : ''}</p>` : ''}
         <a class="sample-link" href="${partUrl(b)}">تصفّح عينة من الكتاب وصفحته الكاملة ←</a>
       </div>`;
     $('#bookDialog').showModal();
@@ -151,10 +164,17 @@
     const it = itemOf(key);
     if (!it || isSoon(it.p) || (it.print && !printOn(it.p))) return;
     const sameFormat = (k) => parseKey(k).print === it.print;
-    if (it.p.bookIds && catalog.bundles.includes(it.p)) {
-      // a bundle replaces the individual parts it contains, in the same format
-      cart = cart.filter((k) => !(sameFormat(k) && it.p.bookIds.includes(parseKey(k).id)));
-    } else if (cart.some((k) => sameFormat(k) && catalog.bundles.some((bd) => bd.id === parseKey(k).id && bd.bookIds.includes(it.p.id)))) {
+    const booksOf = (p) => p.bookIds || [p.id];
+    const isBundle = (p) => catalog.bundles.includes(p);
+    // a bundle in the cart (same format) that already holds everything in this item
+    const coveredBy = cart.find((k) => {
+      const o = itemOf(k);
+      return o && k !== key && sameFormat(k) && isBundle(o.p) && booksOf(it.p).every((id) => o.p.bookIds.includes(id));
+    });
+    if (isBundle(it.p) && !coveredBy) {
+      // a bundle replaces the single books and smaller bundles it contains, in the same format
+      cart = cart.filter((k) => { const o = itemOf(k); return !(o && sameFormat(k) && booksOf(o.p).every((id) => it.p.bookIds.includes(id))); });
+    } else if (coveredBy) {
       if ($('#bookDialog').open) $('#bookDialog').close();
       openDrawer();
       return; // already covered by the bundle

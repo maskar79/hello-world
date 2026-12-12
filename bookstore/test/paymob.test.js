@@ -38,7 +38,7 @@ test('paymob integration', async (t) => {
   const { server, req } = await start(app);
   t.after(() => server.close());
 
-  async function newOrder(items = ['bundle-all'], promoCode) {
+  async function newOrder(items = ['bundle-1'], promoCode) {
     const c = await req('POST', '/api/checkout', { items, promoCode, customer });
     assert.equal(c.status, 200, c.text);
     const link = new URL(c.json.orderLink, 'http://x');
@@ -46,7 +46,7 @@ test('paymob integration', async (t) => {
   }
 
   await t.test('creates intention with correct amount and URLs', async () => {
-    const { c, id } = await newOrder(['bundle-all'], 'HALF50');
+    const { c, id } = await newOrder(['bundle-1'], 'HALF50');
     assert.match(c.json.redirect, /^https:\/\/accept\.paymob\.com\/unifiedcheckout\/\?publicKey=pk_test&clientSecret=cs_1$/);
     assert.equal(lastIntention.opts.headers.Authorization, 'Token sk_test');
     assert.equal(lastIntention.body.amount, 50000);

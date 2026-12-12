@@ -23,11 +23,11 @@
   <section class="hero"><div class="wrap">
     <div>
       <span class="chip" id="availableChip">نسخ PDF</span>
-      <h1>إسراءيل</h1>
+      <h1 id="heroTitle">إسراءيل</h1>
       <p class="lead" id="heroLead">رحلةٌ بين القرآن والعقل والتاريخ. اختر جزءًا لتقرأ نبذة عنه، أو احصل على المجموعة بسعر خاص.</p>
       <div class="hero-actions">
-        <a class="btn primary" href="#parts">تصفّح الأجزاء</a>
-        <button class="btn on-dark" type="button" id="heroBundle">المجموعة الكاملة</button>
+        <a class="btn primary" href="#parts">تصفّح الكتب</a>
+        <a class="btn on-dark" href="#bundle" id="heroBundle">المجموعات</a>
       </div>
       <p class="ship-badge" id="shipBadge" hidden><span class="ship-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1z"/><path d="M14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18" r="2" fill="currentColor"/><circle cx="17.5" cy="18" r="2" fill="currentColor"/></svg></span><span><b>شحن مجاني لكل محافظات مصر</b><small>للنسخ المطبوعة · الشحن داخل مصر فقط · خارج مصر؟ نسخة PDF تصلك فورًا أينما كنت</small></span></p>
       <div id="myLibrary" class="my-library" hidden></div>
@@ -39,11 +39,15 @@
   </div></section>
 
   <section class="section" id="parts"><div class="wrap">
-    <h2 class="section-title">الأجزاء</h2>
-    <div class="grid" id="booksGrid"></div>
+    <h2 class="section-title">الكتب</h2>
+    <div id="booksGrid"></div>
   </div></section>
 
-  <section class="bundle" id="bundle"><div class="wrap" id="bundleCard"></div></section>
+  <section class="bundle" id="bundle"><div class="wrap">
+    <h2 class="section-title">المجموعات</h2>
+    <p class="bundle-intro">اشترِ أكثر من كتاب معًا بسعر أقل، نسخ PDF أو مطبوعة.</p>
+    <div class="bundle-grid" id="bundleCards"></div>
+  </div></section>
 
   <section class="contact" aria-labelledby="contactTitle"><div class="wrap">
     <div><h2 id="contactTitle">للتواصل مع الكاتب</h2><p>للاستفسارات أو أي مشكلة في الدفع أو التحميل.</p></div>

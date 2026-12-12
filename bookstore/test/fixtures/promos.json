@@ -23,7 +23,7 @@
       "type": "fixed",
       "value": 100,
       "appliesTo": [
-        "bundle-all"
+        "bundle-1"
       ],
       "maxUses": null,
       "expiresAt": "2099-12-31",

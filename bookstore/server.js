@@ -222,6 +222,7 @@ app.get('/api/catalog', ah(async (req, res) => {
     provider: PROVIDER,
     printEnabled: bosta.enabled(),
     emailEnabled: mailer.enabled(),
+    series: c.series || [],
     // never expose file names
     books: c.books.map(({ file, downloadsBase, sku, ...b }) => ({
       ...b, downloadCount: (downloadsBase || 0) + (totals[b.id] || 0),

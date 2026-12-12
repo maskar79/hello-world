@@ -12,20 +12,22 @@ test('store flow with mock gateway', async (t) => {
 
   await t.test('catalog hides file names', async () => {
     const r = await req('GET', '/api/catalog');
-    assert.equal(r.json.books.length, 4);
+    assert.equal(r.json.books.length, 7);
+    assert.deepEqual(r.json.series.map((s) => s.id), ['israeel', 'anbiyaa']);
+    assert.deepEqual(r.json.bundles.map((b) => b.id), ['bundle-1', 'bundle-2', 'bundle-3']);
     assert.ok(r.json.books.every((b) => !('file' in b)));
   });
 
   await t.test('pricing: single, bundle dedupe, promos', async () => {
     let r = await req('POST', '/api/quote', { items: ['book1', 'book2'] });
     assert.equal(r.json.total, 800); // part 1 is 450, part 2 is 350
-    r = await req('POST', '/api/quote', { items: ['book1', 'bundle-all'] });
-    assert.deepEqual(r.json.lines.map((l) => l.id), ['bundle-all']);
+    r = await req('POST', '/api/quote', { items: ['book1', 'bundle-1'] });
+    assert.deepEqual(r.json.lines.map((l) => l.id), ['bundle-1']);
     assert.equal(r.json.total, 1000);
     assert.equal(r.json.bookIds.length, 3);
-    r = await req('POST', '/api/quote', { items: ['bundle-all'], promoCode: 'half50' });
+    r = await req('POST', '/api/quote', { items: ['bundle-1'], promoCode: 'half50' });
     assert.equal(r.json.total, 500);
-    r = await req('POST', '/api/quote', { items: ['bundle-all'], promoCode: 'SAVE100' });
+    r = await req('POST', '/api/quote', { items: ['bundle-1'], promoCode: 'SAVE100' });
     assert.equal(r.json.total, 900);
     r = await req('POST', '/api/quote', { items: ['book1'], promoCode: 'SAVE100' });
     assert.equal(r.status, 400); // promo restricted to bundle
@@ -33,9 +35,12 @@ test('store flow with mock gateway', async (t) => {
     assert.equal(r.status, 400);
     r = await req('POST', '/api/quote', { items: ['hacked'] });
     assert.equal(r.status, 400);
-    r = await req('POST', '/api/quote', { items: ['book4'] }); // "coming soon"
-    assert.equal(r.status, 400);
-    assert.match(r.json.error, /لم يصدر/);
+    // the all-books bundle replaces the smaller bundles and single books in it
+    r = await req('POST', '/api/quote', { items: ['bundle-1', 'book5', 'bundle-3', 'bundle-2', 'book2:print'] });
+    assert.deepEqual(r.json.lines.map((l) => l.key).sort(), ['book2:print', 'bundle-3']);
+    assert.equal(r.json.bookIds.length, 7);
+    r = await req('POST', '/api/quote', { items: ['bundle-1', 'bundle-2'] }); // two series bundles: both kept
+    assert.equal(r.json.total, 1000 + 1100);
   });
 
   await t.test('download locked until paid, then works with limits', async () => {
@@ -82,7 +87,7 @@ test('store flow with mock gateway', async (t) => {
   });
 
   await t.test('100% promo is instantly paid, no gateway', async () => {
-    const c = await req('POST', '/api/checkout', { items: ['bundle-all'], promoCode: 'GIFT100', customer });
+    const c = await req('POST', '/api/checkout', { items: ['bundle-1'], promoCode: 'GIFT100', customer });
     assert.ok(c.json.redirect.startsWith('/order.html'));
     const link = new URL(c.json.orderLink, 'http://x');
     const o = await req('GET', `/api/orders/${link.searchParams.get('id')}?t=${link.searchParams.get('t')}`);
@@ -125,7 +130,7 @@ test('store flow with mock gateway', async (t) => {
   await t.test('part pages, download counter and sample pages', async () => {
     assert.equal((await req('GET', '/part-1')).status, 200);
     assert.match((await req('GET', '/part-3')).text, /book\.js/);
-    assert.equal((await req('GET', '/part-4')).status, 404); // "coming soon": no page yet
+    assert.equal((await req('GET', '/part-7')).status, 200);
     assert.equal((await req('GET', '/part-9')).status, 404);
     const c = (await req('GET', '/api/catalog')).json;
     const b1 = c.books.find((b) => b.id === 'book1');

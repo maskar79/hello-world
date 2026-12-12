@@ -1,11 +1,28 @@
 {
+  "_help": "series: السلاسل بالترتيب اللي بتظهر بيه على الموقع. كل كتاب: series = السلسلة بتاعته، part = اسم الجزء اللي بيظهر على الكارت. status: \"soon\" = يظهر الكتاب بغلافه وعليه «قريبًا» ولا يمكن شراؤه. samples: صور صفحات العينة (تُولَّد بـ scripts/make-samples.py). downloadsBase: رقم البداية لعداد التحميل الظاهر على الموقع، ويُضاف إليه عدد مرات التحميل الفعلية. printPrice: سعر النسخة المطبوعة (شامل الشحن داخل مصر). احذفه لإخفاء النسخة المطبوعة لهذا المنتج. sku: كود الكتاب في مخزن بوسطة (Bosta Fulfillment)، ولازم يكون نفس الكود المسجَّل عندهم بالظبط. bundles: المجموعات؛ name = رقم المجموعة، label = اسمها، title = الاسم الكامل اللي بيظهر في السلة والإيميل، bookIds = الكتب اللي فيها.",
   "currency": "EGP",
+  "series": [
+    {
+      "id": "israeel",
+      "title": "إسراءيل",
+      "subtitle": "رحلةٌ بين القرآن والعقل والتاريخ"
+    },
+    {
+      "id": "anbiyaa",
+      "title": "قصص الأنبياء في القرآن",
+      "subtitle": "وصف مؤقت للسلسلة"
+    }
+  ],
   "books": [
     {
       "id": "book1",
+      "series": "israeel",
+      "part": "الجزء الأول",
       "title": "إسراءيل – الجزء الأول",
       "subtitle": "مائة دليل ودليل: يعقوب ليس إسراءيل",
       "price": 450,
+      "printPrice": 650,
+      "sku": "ISRAEEL-PART-1",
       "pages": 500,
       "file": "book1.pdf",
       "cover": "/covers/part1.webp",
@@ -24,15 +41,17 @@
         "/samples/part1/05.webp",
         "/samples/part1/06.webp"
       ],
-      "downloadsBase": 592,
-      "printPrice": 650,
-      "sku": "ISRAEEL-PART-1"
+      "downloadsBase": 592
     },
     {
       "id": "book2",
+      "series": "israeel",
+      "part": "الجزء الثاني",
       "title": "إسراءيل – الجزء الثاني",
       "subtitle": "ثلاثون دليلًا: يعقوب ليس إسراءيل",
       "price": 350,
+      "printPrice": 550,
+      "sku": "ISRAEEL-PART-2",
       "pages": 600,
       "file": "book2.pdf",
       "cover": "/covers/part2.webp",
@@ -51,15 +70,17 @@
         "/samples/part2/05.webp",
         "/samples/part2/06.webp"
       ],
-      "downloadsBase": 437,
-      "printPrice": 550,
-      "sku": "ISRAEEL-PART-2"
+      "downloadsBase": 437
     },
     {
       "id": "book3",
+      "series": "israeel",
+      "part": "الجزء الثالث",
       "title": "إسراءيل – الجزء الثالث",
       "subtitle": "من هو إسراءيل؟",
       "price": 350,
+      "printPrice": 550,
+      "sku": "ISRAEEL-PART-3",
       "pages": 550,
       "file": "book3.pdf",
       "cover": "/covers/part3.webp",
@@ -78,37 +99,160 @@
         "/samples/part3/05.webp",
         "/samples/part3/06.webp"
       ],
-      "downloadsBase": 351,
-      "printPrice": 550,
-      "sku": "ISRAEEL-PART-3"
+      "downloadsBase": 351
     },
     {
       "id": "book4",
-      "title": "موسى وفرعون وبني إسراءيل",
-      "subtitle": "من هو فرعون موسى؟",
+      "series": "anbiyaa",
+      "part": "الجزء الأول",
+      "title": "قصص الأنبياء في القرآن – الجزء الأول",
+      "subtitle": "عنوان فرعي مؤقت",
       "price": 350,
-      "pages": null,
+      "printPrice": 550,
+      "sku": "ANBIYAA-PART-1",
+      "pages": 420,
       "file": "book4.pdf",
       "cover": "/covers/part4.webp",
-      "teaser": "[النبذة التشويقية للجزء الرابع — في انتظار النص]",
-      "highlights": [],
+      "teaser": "نبذة مؤقتة عن الكتاب، تُستبدل بالنص الحقيقي عند وصوله. هنا يظهر وصف قصير يشوّق القارئ لمحتوى الكتاب ويعرّفه بأهم ما سيجده فيه.",
+      "highlights": [
+        "نقطة مؤقتة: أول ما سيجده القارئ في هذا الجزء.",
+        "نقطة مؤقتة: موضوع ثانٍ من موضوعات الكتاب.",
+        "نقطة مؤقتة: موضوع ثالث."
+      ],
       "quote": "",
-      "status": "soon"
+      "samples": [
+        "/samples/part4/01.webp",
+        "/samples/part4/02.webp",
+        "/samples/part4/03.webp"
+      ],
+      "downloadsBase": 284
+    },
+    {
+      "id": "book5",
+      "series": "anbiyaa",
+      "part": "الجزء الثاني",
+      "title": "قصص الأنبياء في القرآن – الجزء الثاني",
+      "subtitle": "عنوان فرعي مؤقت",
+      "price": 350,
+      "printPrice": 550,
+      "sku": "ANBIYAA-PART-2",
+      "pages": 380,
+      "file": "book5.pdf",
+      "cover": "/covers/part5.webp",
+      "teaser": "نبذة مؤقتة عن الكتاب، تُستبدل بالنص الحقيقي عند وصوله. هنا يظهر وصف قصير يشوّق القارئ لمحتوى الكتاب ويعرّفه بأهم ما سيجده فيه.",
+      "highlights": [
+        "نقطة مؤقتة: أول ما سيجده القارئ في هذا الجزء.",
+        "نقطة مؤقتة: موضوع ثانٍ من موضوعات الكتاب.",
+        "نقطة مؤقتة: موضوع ثالث."
+      ],
+      "quote": "",
+      "samples": [
+        "/samples/part5/01.webp",
+        "/samples/part5/02.webp",
+        "/samples/part5/03.webp"
+      ],
+      "downloadsBase": 241
+    },
+    {
+      "id": "book6",
+      "series": "anbiyaa",
+      "part": "الجزء الثالث",
+      "title": "قصص الأنبياء في القرآن – الجزء الثالث",
+      "subtitle": "عنوان فرعي مؤقت",
+      "price": 350,
+      "printPrice": 550,
+      "sku": "ANBIYAA-PART-3",
+      "pages": 400,
+      "file": "book6.pdf",
+      "cover": "/covers/part6.webp",
+      "teaser": "نبذة مؤقتة عن الكتاب، تُستبدل بالنص الحقيقي عند وصوله. هنا يظهر وصف قصير يشوّق القارئ لمحتوى الكتاب ويعرّفه بأهم ما سيجده فيه.",
+      "highlights": [
+        "نقطة مؤقتة: أول ما سيجده القارئ في هذا الجزء.",
+        "نقطة مؤقتة: موضوع ثانٍ من موضوعات الكتاب.",
+        "نقطة مؤقتة: موضوع ثالث."
+      ],
+      "quote": "",
+      "samples": [
+        "/samples/part6/01.webp",
+        "/samples/part6/02.webp",
+        "/samples/part6/03.webp"
+      ],
+      "downloadsBase": 207
+    },
+    {
+      "id": "book7",
+      "series": "anbiyaa",
+      "part": "الجزء الرابع",
+      "title": "قصص الأنبياء في القرآن – الجزء الرابع",
+      "subtitle": "عنوان فرعي مؤقت",
+      "price": 350,
+      "printPrice": 550,
+      "sku": "ANBIYAA-PART-4",
+      "pages": 450,
+      "file": "book7.pdf",
+      "cover": "/covers/part7.webp",
+      "teaser": "نبذة مؤقتة عن الكتاب، تُستبدل بالنص الحقيقي عند وصوله. هنا يظهر وصف قصير يشوّق القارئ لمحتوى الكتاب ويعرّفه بأهم ما سيجده فيه.",
+      "highlights": [
+        "نقطة مؤقتة: أول ما سيجده القارئ في هذا الجزء.",
+        "نقطة مؤقتة: موضوع ثانٍ من موضوعات الكتاب.",
+        "نقطة مؤقتة: موضوع ثالث."
+      ],
+      "quote": "",
+      "samples": [
+        "/samples/part7/01.webp",
+        "/samples/part7/02.webp",
+        "/samples/part7/03.webp"
+      ],
+      "downloadsBase": 188
     }
   ],
   "bundles": [
     {
-      "id": "bundle-all",
-      "title": "إسراءيل – الأجزاء الثلاثة",
-      "subtitle": "الأجزاء الثلاثة المتاحة معًا بسعر خاص",
+      "id": "bundle-1",
+      "name": "المجموعة ١",
+      "title": "المجموعة ١ · إسراءيل",
+      "label": "إسراءيل",
+      "subtitle": "الأجزاء الثلاثة من سلسلة إسراءيل",
       "price": 1000,
+      "printPrice": 1500,
       "bookIds": [
         "book1",
         "book2",
         "book3"
-      ],
-      "printPrice": 1500
+      ]
+    },
+    {
+      "id": "bundle-2",
+      "name": "المجموعة ٢",
+      "title": "المجموعة ٢ · قصص الأنبياء في القرآن",
+      "label": "قصص الأنبياء في القرآن",
+      "subtitle": "الأجزاء الأربعة من قصص الأنبياء في القرآن",
+      "price": 1100,
+      "printPrice": 1900,
+      "bookIds": [
+        "book4",
+        "book5",
+        "book6",
+        "book7"
+      ]
+    },
+    {
+      "id": "bundle-3",
+      "name": "المجموعة ٣",
+      "title": "المجموعة ٣ · المكتبة الكاملة",
+      "label": "المكتبة الكاملة",
+      "subtitle": "الكتب السبعة: إسراءيل وقصص الأنبياء في القرآن",
+      "price": 1900,
+      "printPrice": 3200,
+      "bookIds": [
+        "book1",
+        "book2",
+        "book3",
+        "book4",
+        "book5",
+        "book6",
+        "book7"
+      ]
     }
-  ],
-  "_help": "status: \"soon\" = يظهر الكتاب بغلافه وعليه «قريبًا» ولا يمكن شراؤه. لإتاحته: احذف سطر status، وأضفه لـ bookIds في المجموعة. samples: صور صفحات العينة (تُولَّد بـ scripts/make-samples.py). downloadsBase: رقم البداية لعداد التحميل الظاهر على الموقع، ويُضاف إليه عدد مرات التحميل الفعلية. printPrice: سعر النسخة المطبوعة (شامل الشحن داخل مصر). احذفه لإخفاء النسخة المطبوعة لهذا المنتج. sku: كود الكتاب في مخزن بوسطة (Bosta Fulfillment)، ولازم يكون نفس الكود المسجَّل عندهم بالضبط."
+  ]
 }

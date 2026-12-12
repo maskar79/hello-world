@@ -70,7 +70,7 @@ test('order confirmation email', async (t) => {
 
   await t.test('free gift order is emailed too', async () => {
     const before = sent.length;
-    await buy(['bundle-all'], 'GIFT100');
+    await buy(['bundle-1'], 'GIFT100');
     await settle();
     assert.equal(sent.length, before + 1);
     assert.match(sent.at(-1).body.subject, /هديتك/);

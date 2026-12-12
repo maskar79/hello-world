@@ -68,7 +68,7 @@ async function lookupPromo(code) {
  * @param {string[]} itemIds product ids (books and/or bundles)
  * @param {string} [promoCode]
  */
-// Cart items are product ids ("book1", "bundle-all") for the PDF, or "<id>:print" for a printed copy.
+// Cart items are product ids ("book1", "bundle-1") for the PDF, or "<id>:print" for a printed copy.
 const parseItem = (key) => {
   const [id, fmt] = String(key).split(':');
   return { id, format: fmt === 'print' ? 'print' : 'pdf' };
@@ -88,10 +88,13 @@ async function priceCart(itemKeys, promoCode) {
     return { ...p, format };
   });
 
-  // Drop individual books already covered by a bundle of the same format.
+  // Drop anything already covered by a bigger bundle of the same format: single books inside a bundle,
+  // and smaller bundles inside a bigger one (e.g. bundle 1 when the all-books bundle 3 is in the cart).
   for (const format of ['pdf', 'print']) {
-    const covered = new Set(items.filter((p) => p.kind === 'bundle' && p.format === format).flatMap((p) => p.bookIds));
-    items = items.filter((p) => p.format !== format || p.kind === 'bundle' || !covered.has(p.id));
+    const bundles = items.filter((p) => p.kind === 'bundle' && p.format === format);
+    const inside = (p, big) => big !== p && p.bookIds.every((id) => big.bookIds.includes(id)) &&
+      (big.bookIds.length > p.bookIds.length || bundles.indexOf(big) < bundles.indexOf(p));
+    items = items.filter((p) => p.format !== format || !bundles.some((big) => inside(p, big)));
   }
 
   const lines = items.map((p) => ({

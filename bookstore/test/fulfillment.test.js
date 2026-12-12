@@ -67,7 +67,7 @@ test('printed copies shipped from Bosta\'s warehouse (fulfillment)', async (t) =
     q = await quote(['book2:print'], 'GIFT100');
     assert.equal(q.status, 400);
     assert.match(q.json.error, /PDF فقط/);
-    q = (await quote(['bundle-all', 'bundle-all:print'], 'MIX')).json; // 100% on PDF, 10% on print
+    q = (await quote(['bundle-1', 'bundle-1:print'], 'MIX')).json; // 100% on PDF, 10% on print
     assert.equal(q.discount, 1000 + 150);
     assert.equal(q.total, 1350);
     q = (await quote(['book1:print'], 'PRINT50')).json;
@@ -108,7 +108,7 @@ test('printed copies shipped from Bosta\'s warehouse (fulfillment)', async (t) =
   await t.test('a bundle sends each part as its own SKU', async () => {
     stock['ISRAEEL-PART-3'] = 4;
     bosta.resetStockCache();
-    const c = await buy(['bundle-all:print']);
+    const c = await buy(['bundle-1:print']);
     assert.equal(c.status, 200, c.text);
     await pay(link(c));
     assert.deepEqual(orders.at(-1).body.items.map((i) => [i.skuCode, i.quantity]),

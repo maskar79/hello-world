@@ -35,16 +35,18 @@ test('printed copies shipped with Bosta (delivery mode: books kept by us)', asyn
   const buy = (items, shipping, promoCode) => req('POST', '/api/checkout', { items, promoCode, customer, shipping });
   const link = (c) => { const l = new URL(c.json.orderLink, 'http://x'); return { id: l.searchParams.get('id'), tok: l.searchParams.get('t') }; };
 
-  await t.test('pricing: printed price, bundles per format, no print for coming-soon', async () => {
+  await t.test('pricing: printed price, bundles per format, nested bundles', async () => {
     let q = (await req('POST', '/api/quote', { items: ['book1:print'] })).json;
     assert.equal(q.total, 650);
     assert.equal(q.needsShipping, true);
     assert.deepEqual(q.bookIds, []);
-    q = (await req('POST', '/api/quote', { items: ['book1', 'book2:print', 'bundle-all:print'] })).json;
-    assert.deepEqual(q.lines.map((l) => l.key).sort(), ['book1', 'bundle-all:print']); // print bundle covers the print part
+    q = (await req('POST', '/api/quote', { items: ['book1', 'book2:print', 'bundle-1:print'] })).json;
+    assert.deepEqual(q.lines.map((l) => l.key).sort(), ['book1', 'bundle-1:print']); // print bundle covers the print part
     assert.equal(q.total, 450 + 1500);
     assert.deepEqual(q.bookIds, ['book1']);
-    assert.equal((await req('POST', '/api/quote', { items: ['book4:print'] })).status, 400);
+    q = (await req('POST', '/api/quote', { items: ['bundle-1:print', 'bundle-3:print'] })).json;
+    assert.deepEqual(q.printBookIds.length, 7);
+    assert.equal(q.total, 3200);
   });
 
   await t.test('delivery areas come from the saved Bosta list', async () => {

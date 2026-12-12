@@ -4,7 +4,7 @@
       "code: الكود نفسه (حروف إنجليزي وأرقام وشرطة). الحروف الكبيرة والصغيرة واحد.",
       "type: percent = نسبة مئوية، fixed = مبلغ ثابت بالجنيه.",
       "value: قيمة الخصم (مثلًا 50 يعني 50% أو 50 جنيه حسب type). 100 مع percent = مجانًا.",
-      "appliesTo: \"all\" = كل الكتب والبندل، أو قائمة مثل [\"bundle-all\"] أو [\"book1\", \"book3\"].",
+      "appliesTo: \"all\" = كل الكتب والبندل، أو قائمة مثل [\"bundle-3\"] أو [\"book1\", \"book3\"].",
       "maxUses: عدد مرات الاستخدام الكلي. 1 = مرة واحدة فقط. null = بلا حد (للحملات).",
       "startsAt / expiresAt: تاريخ البداية والنهاية بتوقيت القاهرة، بالشكل 2026-12-31. null = بلا تاريخ.",
       "active: false يوقف الكود فورًا من غير ما تمسحه.",
@@ -14,7 +14,7 @@
   "codes": [
     {"code": "HALF50", "type": "percent", "value": 50, "appliesTo": "all", "print": null, "maxUses": 1000, "startsAt": null, "expiresAt": null, "active": true, "note": "حملة: أول 1000 مشتري ياخدوا 50% على الـ PDF"},
     {"code": "SAVE10", "type": "percent", "value": 10, "appliesTo": "all", "print": null, "maxUses": null, "startsAt": null, "expiresAt": null, "active": true, "note": "حملة 10% على الـ PDF — بلا حد"},
-    {"code": "SAVE100", "type": "fixed", "value": 100, "appliesTo": ["bundle-all"], "print": null, "maxUses": null, "startsAt": null, "expiresAt": "2027-12-31", "active": true, "note": "100 جنيه على مجموعة الـ PDF"},
+    {"code": "SAVE100", "type": "fixed", "value": 100, "appliesTo": ["bundle-1"], "print": null, "maxUses": null, "startsAt": null, "expiresAt": "2027-12-31", "active": true, "note": "100 جنيه على المجموعة ١ (إسراءيل) PDF"},
     {"code": "FRIEND-7KQ2X", "type": "percent", "value": 100, "appliesTo": "all", "print": null, "maxUses": 1, "startsAt": null, "expiresAt": null, "active": true, "note": "مثال: هدية لصديق — PDF مجانًا، مرة واحدة"}
   ]
 }
