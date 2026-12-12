@@ -102,14 +102,26 @@ async function priceCart(itemKeys, promoCode) {
   }));
   const subtotal = lines.reduce((s, l) => s + l.price, 0);
 
+  // A code discounts PDFs only, unless it also has a "print" rule (its own type and value) for printed copies.
   let discount = 0;
   const promo = await lookupPromo(promoCode);
   if (promo) {
-    const eligible = lines
-      .filter((l) => promo.appliesTo === 'all' || (Array.isArray(promo.appliesTo) && promo.appliesTo.includes(l.id)))
-      .reduce((s, l) => s + l.price, 0);
-    if (eligible === 0) throw new PricingError('هذا الكود لا ينطبق على المنتجات في السلة');
-    discount = promo.type === 'percent' ? Math.round((eligible * promo.value) / 100) : Math.min(promo.value, eligible);
+    const covers = (l) => promo.appliesTo === 'all' || (Array.isArray(promo.appliesTo) && promo.appliesTo.includes(l.id));
+    const sum = (format) => lines.filter((l) => l.format === format && covers(l)).reduce((t, l) => t + l.price, 0);
+    const off = (rule, eligible) => {
+      const value = Number(rule && rule.value) || 0;
+      if (!eligible || value <= 0) return 0;
+      return rule.type === 'percent' ? Math.round((eligible * Math.min(value, 100)) / 100) : Math.min(value, eligible);
+    };
+    const printRule = promo.print && promo.print.value > 0 ? promo.print : null;
+    const pdfOff = off(promo, sum('pdf'));
+    const printOff = off(printRule, sum('print'));
+    if (pdfOff + printOff === 0) {
+      if (!printRule && lines.some((l) => l.format === 'print' && covers(l)))
+        throw new PricingError('هذا الكود يسري على نسخ PDF فقط');
+      throw new PricingError('هذا الكود لا ينطبق على المنتجات في السلة');
+    }
+    discount = pdfOff + printOff;
   }
 
   const total = Math.max(0, subtotal - discount);

@@ -66,6 +66,28 @@
       "appliesTo": "all",
       "maxUses": null,
       "active": false
+    },
+    {
+      "code": "MIX",
+      "type": "percent",
+      "value": 100,
+      "appliesTo": "all",
+      "print": {
+        "type": "percent",
+        "value": 10
+      },
+      "maxUses": null
+    },
+    {
+      "code": "PRINT50",
+      "type": "fixed",
+      "value": 50,
+      "appliesTo": "all",
+      "print": {
+        "type": "fixed",
+        "value": 50
+      },
+      "maxUses": null
     }
   ]
 }

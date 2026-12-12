@@ -59,6 +59,21 @@ test('printed copies shipped from Bosta\'s warehouse (fulfillment)', async (t) =
     assert.equal((await req('POST', '/api/checkout', { items: ['book3'], customer })).status, 200); // the PDF still sells
   });
 
+  await t.test('promo codes: PDF only unless the code has its own print rule', async () => {
+    const quote = (items, promoCode) => req('POST', '/api/quote', { items, promoCode });
+    let q = (await quote(['book1', 'book2:print'], 'HALF50')).json;
+    assert.equal(q.discount, 225); // 50% of the 450 PDF; the 550 printed copy is full price
+    assert.equal(q.total, 225 + 550);
+    q = await quote(['book2:print'], 'GIFT100');
+    assert.equal(q.status, 400);
+    assert.match(q.json.error, /PDF فقط/);
+    q = (await quote(['bundle-all', 'bundle-all:print'], 'MIX')).json; // 100% on PDF, 10% on print
+    assert.equal(q.discount, 1000 + 150);
+    assert.equal(q.total, 1350);
+    q = (await quote(['book1:print'], 'PRINT50')).json;
+    assert.equal(q.total, 600);
+  });
+
   let order;
   await t.test('after payment one prepaid warehouse order is sent with the book SKUs', async () => {
     const c = await buy(['book1:print', 'book2:print', 'book3']);
