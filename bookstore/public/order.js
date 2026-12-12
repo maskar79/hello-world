@@ -16,6 +16,14 @@
   function render(o) {
     $('#status').className = `status ${o.status}`;
     $('#statusText').textContent = STATUS[o.status] || o.status;
+    const hasPdf = o.downloads.length > 0;
+    $('#pdfSection').hidden = !hasPdf;
+    if (o.status === 'paid' && o.shipping) {
+      $('#statusText').textContent = hasPdf
+        ? 'تم تأكيد الدفع بنجاح. يمكنك تحميل نسخ PDF الآن، والنسخ المطبوعة في طريقها إليك مع بوسطة.'
+        : 'تم تأكيد الدفع بنجاح. سنشحن نسخك المطبوعة مع بوسطة، وتقدر تتابع الشحنة من هنا.';
+    }
+    renderShipping(o);
 
     $('#downloads').innerHTML = o.downloads.map((d) => `
       <div class="dl">
@@ -37,9 +45,28 @@
       $('#linkInput').value = location.href;
       if (o.emailTo) {
         $('#emailNote').hidden = false;
-        $('#emailNote').innerHTML = `أرسلنا رابط التحميل أيضًا إلى بريدك <bdi dir="ltr">${esc(o.emailTo)}</bdi>. إذا لم تجده خلال دقائق، راجع مجلد الرسائل غير المرغوب فيها (Spam).`;
+        $('#emailNote').innerHTML = `أرسلنا ${hasPdf ? 'رابط التحميل' : 'تفاصيل طلبك ورقم التتبع'} أيضًا إلى بريدك <bdi dir="ltr">${esc(o.emailTo)}</bdi>. إذا لم تجده خلال دقائق، راجع مجلد الرسائل غير المرغوب فيها (Spam).`;
       }
     }
+  }
+
+  // Printed copies: address, Bosta status, tracking number and history.
+  function renderShipping(o) {
+    const s = o.shipping;
+    $('#shipSection').hidden = !s;
+    if (!s) return;
+    $('#shipItems').innerHTML = s.items.map((t) => `<li>${esc(t)} <span class="fmt-tag print">مطبوع</span></li>`).join('');
+    $('#shipAddr').innerHTML = s.address ? `<strong>يُشحن مجانًا إلى:</strong> ${esc(s.address)}` : '';
+    const state = o.status !== 'paid' ? 'يُشحن بعد تأكيد الدفع.'
+      : s.trackingNumber ? s.label : 'جارٍ تجهيز الشحنة مع بوسطة…';
+    $('#shipState').className = `ship-state${s.state === 45 ? ' done' : ''}`;
+    $('#shipState').textContent = state;
+    $('#shipTrack').hidden = !s.trackingNumber;
+    if (s.trackingNumber) {
+      $('#shipTrack').innerHTML = `رقم التتبع: <bdi dir="ltr">${esc(s.trackingNumber)}</bdi> · <a href="${esc(s.trackingUrl)}" target="_blank" rel="noopener">تتبّع الشحنة على موقع بوسطة ←</a>`;
+    }
+    $('#shipHistory').innerHTML = s.history.slice().reverse().map((h) =>
+      `<li><span>${esc(h.label)}</span><time>${esc(new Date(h.at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }))}</time></li>`).join('');
   }
 
   async function poll() {
@@ -53,6 +80,8 @@
     render(o);
     // Paymob's server callback may land a few seconds after the redirect.
     if (o.status === 'pending' && tries++ < 60) setTimeout(poll, tries < 10 ? 2000 : 5000);
+    // Right after payment the shipment is being created: check again shortly for the tracking number.
+    else if (o.status === 'paid' && o.shipping && !o.shipping.trackingNumber && tries++ < 20) setTimeout(poll, 3000);
   }
 
   $('#copyBtn').addEventListener('click', () => {

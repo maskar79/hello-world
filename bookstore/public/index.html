@@ -33,7 +33,7 @@
     </div>
     <div class="fan-wrap">
       <div class="fan" id="fan" aria-hidden="true"></div>
-      <p class="pdf-note">نسخة إلكترونية PDF، وليست نسخة ورقية مطبوعة</p>
+      <p class="pdf-note" id="formatNote">نسخة إلكترونية PDF، وليست نسخة ورقية مطبوعة</p>
     </div>
   </div></section>
 
@@ -92,6 +92,20 @@
       <label>أعد كتابة البريد الإلكتروني<input name="emailConfirm" id="emailConfirm" type="email" required autocomplete="off" dir="ltr"></label>
       <p class="hint field-note">اكتب بريدك بدقة، فهو يُطبع على نسختك من الكتاب ونتواصل معك من خلاله.</p>
       <label>رقم الموبايل<input name="phone" id="phone" type="tel" required placeholder="01xxxxxxxxx" autocomplete="tel" dir="ltr"></label>
+      <fieldset class="ship" id="shipFields" hidden>
+        <legend>عنوان الشحن للنسخ المطبوعة</legend>
+        <p class="hint ship-note">الشحن مجاني داخل مصر، والتوصيل عن طريق بوسطة. سيتواصل معك المندوب على رقم الموبايل.</p>
+        <label>المحافظة<select id="shipCity" name="shipCity"><option value="">اختر المحافظة</option></select></label>
+        <label>المنطقة<select id="shipZone" name="shipZone" disabled><option value="">اختر المنطقة</option></select></label>
+        <label id="shipDistrictWrap" hidden>الحي<select id="shipDistrict" name="shipDistrict"><option value="">اختر الحي</option></select></label>
+        <label>العنوان (الشارع ورقم العقار)<input id="shipLine" name="shipLine" autocomplete="street-address" placeholder="مثال: ١٢ شارع التحرير"></label>
+        <div class="ship-row">
+          <label>رقم العقار<input id="shipBuilding" name="shipBuilding" inputmode="numeric"></label>
+          <label>الدور<input id="shipFloor" name="shipFloor" inputmode="numeric"></label>
+          <label>الشقة<input id="shipApartment" name="shipApartment" inputmode="numeric"></label>
+        </div>
+        <label>علامة مميزة (اختياري)<input id="shipLandmark" name="shipLandmark" placeholder="مثال: بجوار صيدلية…"></label>
+      </fieldset>
       <button type="submit" class="btn primary block" id="payBtn">إتمام الشراء</button>
       <p id="checkoutMsg" class="msg"></p>
       <div class="secure">

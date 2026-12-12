@@ -33,12 +33,21 @@
 
   const product = (id) =>
     catalog.books.find((b) => b.id === id) || catalog.bundles.find((b) => b.id === id);
+  // Cart keys: "book1" is the PDF, "book1:print" the printed copy (free shipping in Egypt).
+  const parseKey = (key) => { const [id, f] = String(key).split(':'); return { id, print: f === 'print' }; };
+  const printOn = (p) => !!(catalog.printEnabled && p && p.printPrice > 0);
+  const itemOf = (key) => {
+    const { id, print } = parseKey(key);
+    const p = product(id);
+    return p && { p, print, price: print ? p.printPrice : p.price, label: print ? 'نسخة مطبوعة' : 'نسخة PDF' };
+  };
 
   // ---------- page ----------
   function renderHero() {
     const available = catalog.books.filter((b) => !isSoon(b));
     $('#availableChip').textContent = AVAILABLE[available.length] || 'نسخ PDF';
     $('#fan').innerHTML = available.slice(0, 3).map((b) => coverHtml(b, false)).join('');
+    if (catalog.books.some(printOn)) $('#formatNote').textContent = 'نسخة PDF تُحمَّل فورًا، أو نسخة مطبوعة تصلك مع بوسطة · شحن مجاني داخل مصر';
     const bundle = catalog.bundles[0];
     if (bundle) {
       $('#heroBundle').textContent = bundleName(bundle);
@@ -64,7 +73,11 @@
       : `<button class="card" data-book="${esc(b.id)}" type="button">${coverHtml(b)}
           ${cardTop(b)}
           <h3>${esc(b.title)}</h3><p class="sub">${esc(b.subtitle)}</p>
-          <div class="row"><span class="price">${egp(b.price)}${usdTag(b.price)}</span><span class="hint">تفاصيل الكتاب ←</span></div></button>`}${isSoon(b) ? '' : dlCount(b)}</div>`).join('');
+          <div class="prices">
+            <span class="price">${egp(b.price)}<small class="fmt">PDF</small>${usdTag(b.price)}</span>
+            ${printOn(b) ? `<span class="price">${egp(b.printPrice)}<small class="fmt">مطبوع</small>${usdTag(b.printPrice)}</span>` : ''}
+          </div>
+          <span class="hint more">تفاصيل الكتاب ←</span></button>`}${isSoon(b) ? '' : dlCount(b)}</div>`).join('');
   }
 
   function renderBundle() {
@@ -77,12 +90,22 @@
       <div>
         ${save > 0 ? `<span class="save">وفّر ${egp(save)}</span>` : ''}
         <h2>${esc(bundleName(bundle))}</h2>
-        <p>${esc(bundle.subtitle)}، ملفات PDF تُحمَّل فور الدفع. ${esc(soon)}</p>
+        <p>${esc(bundle.subtitle)}: ملفات PDF تُحمَّل فور الدفع${printOn(bundle) ? '، أو نسخ مطبوعة بشحن مجاني داخل مصر' : ''}. ${esc(soon)}</p>
       </div>
       <div>
         <div class="big">${egp(bundle.price)} ${save > 0 ? `<span class="strike">${egp(full)}</span>` : ''}${usdTag(bundle.price)}</div>
-        <button class="btn dark" type="button" data-add="${esc(bundle.id)}">أضف المجموعة للسلة</button>
+        <div class="bundle-buy">
+          <button class="btn dark" type="button" data-add="${esc(bundle.id)}">أضف المجموعة PDF</button>
+          ${printOn(bundle) ? `<button class="btn" type="button" data-add="${esc(bundle.id)}:print">المجموعة مطبوعة · ${egp(bundle.printPrice)}</button>` : ''}
+        </div>
       </div>`;
+  }
+
+  // Two choices side by side: the PDF and (if on sale) the printed copy.
+  function formatChoice(b) {
+    const opt = (key, name, price, note) => `<button class="fmt-opt${cart.includes(key) ? ' in-cart' : ''}" type="button" data-add="${esc(key)}">
+        <b>${name}</b><span class="fmt-price">${egp(price)}${usdTag(price)}</span><small>${cart.includes(key) ? 'في السلة ✓' : note}</small></button>`;
+    return `<div class="formats">${opt(b.id, 'نسخة PDF', b.price, 'تحميل فوري بعد الدفع')}${printOn(b) ? opt(`${b.id}:print`, 'نسخة مطبوعة', b.printPrice, 'شحن مجاني داخل مصر مع بوسطة') : ''}</div>`;
   }
 
   function openBook(id) {
@@ -95,17 +118,15 @@
         <span class="chip">${partLabel(b)}</span>
         <h2>${esc(b.title)}</h2>
         <p class="subtitle">${esc(b.subtitle)}</p>
-        <p class="meta">${b.pages ? `${b.pages.toLocaleString('ar-EG')} صفحة · ` : ''}نسخة PDF</p>
+        <p class="meta">${b.pages ? `${b.pages.toLocaleString('ar-EG')} صفحة · ` : ''}${printOn(b) ? 'PDF أو نسخة مطبوعة' : 'نسخة PDF'}</p>
         <p>${rich(b.teaser)}</p>
         ${b.quote ? `<div class="callout">«${esc(b.quote)}»</div>` : ''}
         ${b.highlights?.length ? `<strong class="h">ماذا ستجد في الكتاب؟</strong><ul>${b.highlights.map((h) => `<li>${rich(h)}</li>`).join('')}</ul>` : ''}
-        <div class="buy">
-          <span class="price">${egp(b.price)}${usdTag(b.price)}</span>
-          <button class="btn primary" type="button" data-add="${esc(b.id)}">${cart.includes(b.id) ? 'في السلة ✓' : 'أضف للسلة'}</button>
-          ${bundle ? `<button class="btn" type="button" data-add="${esc(bundle.id)}">أو ${esc(bundleName(bundle))} بـ ${egp(bundle.price)}</button>` : ''}
-        </div>
+        ${formatChoice(b)}
+        ${bundle ? `<p class="bundle-line">أو ${esc(bundleName(bundle))}:
+          <button class="link-btn" type="button" data-add="${esc(bundle.id)}">PDF بـ ${egp(bundle.price)}</button>
+          ${printOn(bundle) ? `· <button class="link-btn" type="button" data-add="${esc(bundle.id)}:print">مطبوعة بـ ${egp(bundle.printPrice)}</button>` : ''}</p>` : ''}
         <a class="sample-link" href="${partUrl(b)}">تصفّح عينة من الكتاب وصفحته الكاملة ←</a>
-        <p class="hint">زر التحميل يتفعّل مباشرةً بعد تأكيد الدفع.</p>
       </div>`;
     $('#bookDialog').showModal();
   }
@@ -120,17 +141,19 @@
   }
 
   // ---------- cart ----------
-  function addToCart(id) {
-    const p = product(id);
-    if (!p || isSoon(p)) return;
-    if (p.bookIds) {
-      // bundle replaces the individual books it contains
-      cart = cart.filter((x) => !p.bookIds.includes(x));
-    } else if (cart.some((x) => product(x)?.bookIds?.includes(id))) {
+  function addToCart(key) {
+    const it = itemOf(key);
+    if (!it || isSoon(it.p) || (it.print && !printOn(it.p))) return;
+    const sameFormat = (k) => parseKey(k).print === it.print;
+    if (it.p.bookIds && catalog.bundles.includes(it.p)) {
+      // a bundle replaces the individual parts it contains, in the same format
+      cart = cart.filter((k) => !(sameFormat(k) && it.p.bookIds.includes(parseKey(k).id)));
+    } else if (cart.some((k) => sameFormat(k) && catalog.bundles.some((bd) => bd.id === parseKey(k).id && bd.bookIds.includes(it.p.id)))) {
+      if ($('#bookDialog').open) $('#bookDialog').close();
       openDrawer();
       return; // already covered by the bundle
     }
-    if (!cart.includes(id)) cart.push(id);
+    if (!cart.includes(key)) cart.push(key);
     saveCart();
     if ($('#bookDialog').open) $('#bookDialog').close();
     openDrawer();
@@ -155,12 +178,14 @@
       lines.innerHTML = '<p class="empty">السلة فارغة</p>';
       $('#totals').innerHTML = '';
       $('#payBtn').disabled = true;
+      toggleShipping(false);
       return;
     }
-    lines.innerHTML = cart.map((id) => {
-      const p = product(id);
-      return `<div class="cart-line"><div><strong>${esc(p.title)}</strong><br><span class="hint">${egp(p.price)}</span></div>
-              <button type="button" data-remove="${esc(id)}">إزالة</button></div>`;
+    lines.innerHTML = cart.map((key) => {
+      const it = itemOf(key);
+      return `<div class="cart-line"><div><strong>${esc(it.p.title)}</strong><br>
+                <span class="fmt-tag${it.print ? ' print' : ''}">${it.label}</span> <span class="hint">${egp(it.price)}</span></div>
+              <button type="button" data-remove="${esc(key)}">إزالة</button></div>`;
     }).join('');
 
     const res = await fetch('/api/quote', {
@@ -178,6 +203,7 @@
       return;
     }
     quote = data;
+    toggleShipping(data.needsShipping);
     $('#totals').innerHTML = `
       <dt>المجموع</dt><dd>${egp(data.subtotal)}</dd>
       ${data.discount ? `<dt class="disc">خصم (${esc(data.promoCode)})</dt><dd class="disc">− ${egp(data.discount)}</dd>` : ''}
@@ -191,6 +217,48 @@
     $('#payBtn').disabled = false;
     $('#payBtn').textContent = data.total === 0 ? 'احصل على الكتب مجانًا' : `ادفع ${egp(data.total)}`;
   }
+
+  // ---------- shipping address (only when printed copies are in the cart) ----------
+  let citiesLoaded = false;
+  let zones = [];
+  const fillSelect = (sel, items, placeholder) => {
+    $(sel).innerHTML = `<option value="">${placeholder}</option>` + items.map((x) => `<option value="${esc(x.id)}">${esc(x.nameAr)}</option>`).join('');
+  };
+  async function toggleShipping(on) {
+    $('#shipFields').hidden = !on;
+    ['#shipCity', '#shipZone', '#shipLine'].forEach((s) => { $(s).required = !!on; });
+    $('#shipDistrict').required = !!on && !$('#shipDistrictWrap').hidden;
+    if (on && !citiesLoaded) {
+      citiesLoaded = true;
+      try { fillSelect('#shipCity', await (await fetch('/api/shipping/cities')).json(), 'اختر المحافظة'); } catch { citiesLoaded = false; }
+    }
+  }
+  $('#shipCity').addEventListener('change', async () => {
+    zones = [];
+    fillSelect('#shipZone', [], 'اختر المنطقة');
+    $('#shipZone').disabled = true;
+    $('#shipDistrictWrap').hidden = true;
+    if (!$('#shipCity').value) return;
+    zones = await (await fetch(`/api/shipping/cities/${encodeURIComponent($('#shipCity').value)}/zones`)).json();
+    fillSelect('#shipZone', zones, 'اختر المنطقة');
+    $('#shipZone').disabled = false;
+  });
+  $('#shipZone').addEventListener('change', () => {
+    const z = zones.find((x) => x.id === $('#shipZone').value);
+    const many = !!z && z.districts.length > 1;
+    $('#shipDistrictWrap').hidden = !many;
+    $('#shipDistrict').required = many;
+    fillSelect('#shipDistrict', many ? z.districts : [], 'اختر الحي');
+  });
+  const shippingAddress = () => {
+    const z = zones.find((x) => x.id === $('#shipZone').value);
+    return {
+      cityId: $('#shipCity').value, zoneId: $('#shipZone').value,
+      districtId: $('#shipDistrict').value || (z && z.districts.length === 1 ? z.districts[0].id : ''),
+      firstLine: $('#shipLine').value, buildingNumber: $('#shipBuilding').value, floor: $('#shipFloor').value,
+      apartment: $('#shipApartment').value, secondLine: $('#shipLandmark').value,
+    };
+  };
 
   function setMsg(sel, text, kind) {
     const el = $(sel);
@@ -263,6 +331,7 @@
         body: JSON.stringify({
           items: cart, promoCode,
           customer: { name: f.get('name'), email: f.get('email'), emailConfirm: f.get('emailConfirm'), phone: f.get('phone') },
+          shipping: quote && quote.needsShipping ? shippingAddress() : undefined,
         }),
       });
       const data = await res.json();
@@ -283,7 +352,7 @@
   fetch('/api/catalog').then((r) => r.json()).then((c) => {
     catalog = c;
     if (c.emailEnabled) $('.field-note').textContent = 'سنرسل لك رابط التحميل على هذا البريد، فاكتبه بدقة. وهو يُطبع أيضًا على نسختك من الكتاب.';
-    cart = cart.filter((id) => product(id) && !isSoon(product(id)));
+    cart = cart.filter((k) => { const it = itemOf(k); return it && !isSoon(it.p) && (!it.print || printOn(it.p)); });
     renderHero();
     renderBooks();
     renderBundle();

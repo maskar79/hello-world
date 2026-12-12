@@ -1,6 +1,8 @@
 // Order confirmation email: the buyer's personal download link, in the store's look.
 // Sends through Resend (RESEND_API_KEY, needs your own domain) or Brevo (BREVO_API_KEY).
 // With neither key set, nothing is sent (local testing prints a short note instead).
+const bosta = require('./bosta');
+
 const PARTS = ['الجزء الأول', 'الجزء الثاني', 'الجزء الثالث', 'الجزء الرابع', 'الجزء الخامس', 'الجزء السادس'];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -38,7 +40,25 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
   const paid = order.total === 0 ? 'مجانًا' : egp(order.total);
   const waDigits = s.whatsapp.replace(/[^\d]/g, '');
 
-  const subject = order.total === 0 ? 'هديتك جاهزة للتحميل · إسراءيل' : 'كتبك جاهزة للتحميل · إسراءيل';
+  const hasPdf = books.length > 0;
+  const ship = order.needsShipping ? {
+    titles: (order.printBookIds || []).map((id) => (catalog.books.find((b) => b.id === id) || { title: id }).title),
+    address: order.shipping ? bosta.addressText(order.shipping) : '',
+    tracking: order.shipment && order.shipment.trackingNumber,
+  } : null;
+  const subject = !hasPdf ? 'تم تأكيد طلبك · إسراءيل'
+    : order.total === 0 ? 'هديتك جاهزة للتحميل · إسراءيل' : 'كتبك جاهزة للتحميل · إسراءيل';
+  const shipHtml = ship ? `
+        <tr><td style="padding:8px 28px 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="border:2px solid #000;">
+            <tr><td style="padding:14px 16px;font-family:${FONT};font-size:14px;line-height:1.9;color:#1A1A1A;text-align:right;">
+              <span style="display:inline-block;background:#FFD200;color:#000;font-size:12px;font-weight:700;padding:1px 8px;">نسخ مطبوعة</span><br>
+              ${ship.titles.map((t) => `<strong style="color:#000;">${esc(t)}</strong>`).join('<br>')}<br>
+              <span style="color:#5B6468;">تُشحن مجانًا مع بوسطة إلى:</span> ${esc(ship.address)}<br>
+              ${ship.tracking ? `<span style="color:#5B6468;">رقم التتبع:</span> <span dir="ltr" style="font-family:Arial,sans-serif;">${esc(ship.tracking)}</span> · <a href="${esc(bosta.trackingUrl(ship.tracking))}" style="color:#000;">تتبّع الشحنة</a>` : 'سيصلك رقم التتبع في صفحة طلبك فور تسجيل الشحنة.'}
+            </td></tr>
+          </table>
+        </td></tr>` : '';
 
   const bookRows = books.map((b) => `
               <tr>
@@ -78,7 +98,8 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
         <tr><td style="padding:28px 28px 8px;text-align:right;font-family:${FONT};color:#1A1A1A;">
           <div style="font-size:20px;font-weight:700;color:#000;">مرحبًا ${esc(firstName)}،</div>
           <div style="font-size:15px;line-height:1.9;margin-top:6px;">
-            ${order.total === 0 ? 'وصلتك هديتك، و' : 'شكرًا لشرائك. تم تأكيد الدفع، و'}${books.length > 1 ? 'كتبك جاهزة للتحميل الآن.' : 'كتابك جاهز للتحميل الآن.'}
+            ${!hasPdf ? 'شكرًا لشرائك. تم تأكيد الدفع، وسنشحن نسخك المطبوعة إليك مع بوسطة.'
+              : `${order.total === 0 ? 'وصلتك هديتك، و' : 'شكرًا لشرائك. تم تأكيد الدفع، و'}${books.length > 1 ? 'كتبك جاهزة للتحميل الآن.' : 'كتابك جاهز للتحميل الآن.'}`}
           </div>
         </td></tr>
 
@@ -88,11 +109,13 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
           </table>
         </td></tr>
 
+        ${shipHtml}
+
         <!-- button -->
         <tr><td align="center" style="padding:18px 28px 6px;">
           <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
             <td style="background:#FFD200;border:2px solid #000000;box-shadow:3px 3px 0 #000;">
-              <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:${FONT};font-size:18px;font-weight:700;color:#000000;text-decoration:none;">حمّل ${books.length > 1 ? 'كتبك' : 'كتابك'} الآن</a>
+              <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:${FONT};font-size:18px;font-weight:700;color:#000000;text-decoration:none;">${!hasPdf ? 'تابع طلبك' : `حمّل ${books.length > 1 ? 'كتبك' : 'كتابك'} الآن`}</a>
             </td>
           </tr></table>
         </td></tr>
@@ -106,9 +129,9 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#FFF9E6;border-right:5px solid #FFD200;">
             <tr><td style="padding:12px 16px;font-family:${FONT};font-size:14px;line-height:1.9;color:#1A1A1A;text-align:right;">
               <strong style="color:#000;">احتفظ بهذه الرسالة.</strong> الرابط خاص بك، ويمكنك العودة إليه في أي وقت.<br>
-              • يمكنك تحميل كل كتاب حتى ${s.maxDownloads.toLocaleString('ar-EG')} مرات.<br>
-              • كل نسخة مطبوع عليها اسمك وبريدك الإلكتروني، فلا تشاركها مع غيرك.<br>
-              • الكتب نسخ إلكترونية PDF، وليست نسخًا ورقية مطبوعة.
+              ${hasPdf ? `• يمكنك تحميل كل كتاب PDF حتى ${s.maxDownloads.toLocaleString('ar-EG')} مرات.<br>
+              • كل نسخة PDF مطبوع عليها اسمك وبريدك الإلكتروني، فلا تشاركها مع غيرك.<br>` : ''}
+              ${ship ? '• تابع شحنتك من صفحة طلبك، وسيتصل بك مندوب بوسطة قبل التوصيل.' : ''}
             </td></tr>
           </table>
         </td></tr>
@@ -143,8 +166,10 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
     order.total === 0 ? 'وصلتك نسختك المهداة، وهي جاهزة للتحميل.' : 'شكرًا لشرائك. تم تأكيد الدفع، وكتبك جاهزة للتحميل.',
     '',
     ...books.map((b) => `- ${b.title} (${b.subtitle}) · PDF`),
+    ...(ship ? ['', 'نسخ مطبوعة تُشحن مجانًا مع بوسطة:', ...ship.titles.map((t) => `- ${t}`), `العنوان: ${ship.address}`,
+      ship.tracking ? `رقم التتبع: ${ship.tracking} (${bosta.trackingUrl(ship.tracking)})` : 'سيظهر رقم التتبع في صفحة طلبك.'] : []),
     '',
-    'رابط التحميل الخاص بك:',
+    hasPdf ? 'رابط التحميل الخاص بك:' : 'صفحة طلبك:',
     link,
     '',
     `يمكنك تحميل كل كتاب حتى ${s.maxDownloads} مرات. كل نسخة مطبوع عليها اسمك وبريدك، فلا تشاركها.`,

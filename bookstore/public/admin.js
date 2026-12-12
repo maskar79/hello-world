@@ -69,7 +69,7 @@
     const revenue = paid.reduce((s, o) => s + o.total, 0);
     $('#summary').textContent = `الطلبات المدفوعة: ${paid.length} · الإيراد: ${revenue.toLocaleString('ar-EG')} ج.م · إجمالي الطلبات: ${orders.length}`;
     const MAIL = { sent: 'أُرسل', failed: 'فشل الإرسال', pending: 'جارٍ الإرسال' };
-    $('#table').innerHTML = `<tr><th>التاريخ</th><th>الحالة</th><th>العميل</th><th>المنتجات</th><th>الإجمالي</th><th>الكود</th><th>الإيميل</th><th>رابط الطلب</th></tr>` +
+    $('#table').innerHTML = `<tr><th>التاريخ</th><th>الحالة</th><th>العميل</th><th>المنتجات</th><th>الإجمالي</th><th>الكود</th><th>الإيميل</th><th>الشحن</th><th>رابط الطلب</th></tr>` +
       orders.map((o) => `<tr>
         <td>${esc(new Date(o.createdAt).toLocaleString('ar-EG'))}</td>
         <td>${esc(STATUS[o.status] || o.status)}</td>
@@ -79,11 +79,25 @@
         <td>${esc(o.promoCode || '—')}</td>
         <td>${o.email ? `<span class="mail-state ${esc(o.email)}">${MAIL[o.email] || esc(o.email)}</span>` : '—'}
           ${o.status === 'paid' && o.email ? `<br><button class="btn small" type="button" data-resend="${esc(o.id)}">إعادة الإرسال</button>` : ''}</td>
+        <td>${o.shipping ? `<small>${esc(o.shipping.address || '')}</small><br>
+          ${o.shipping.trackingNumber ? `<span class="mail-state sent">${esc(o.shipping.label || 'تم التسجيل')}</span><br><small dir="ltr">#${esc(o.shipping.trackingNumber)}</small>`
+            : o.status === 'paid' ? `<span class="mail-state ${o.shipping.status === 'failed' ? 'failed' : 'pending'}">${o.shipping.status === 'failed' ? 'فشل تسجيل الشحنة' : 'جارٍ التسجيل'}</span>
+              ${o.shipping.error ? `<br><small>${esc(o.shipping.error)}</small>` : ''}
+              <br><button class="btn small" type="button" data-ship="${esc(o.id)}">تسجيل الشحنة في بوسطة</button>` : '—'}` : '—'}</td>
         <td><input readonly value="${esc(o.link)}" dir="ltr"></td>
       </tr>`).join('');
   }
 
   $('#table').addEventListener('click', async (e) => {
+    const ship = e.target.closest('[data-ship]');
+    if (ship) {
+      ship.disabled = true;
+      ship.textContent = 'جارٍ التسجيل…';
+      const r = await api(`/api/admin/orders/${encodeURIComponent(ship.dataset.ship)}/ship`, { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      ship.textContent = d.shipment && d.shipment.trackingNumber ? `تم ✓ #${d.shipment.trackingNumber}` : (d.error || (d.shipment && d.shipment.error) || 'فشل التسجيل');
+      return;
+    }
     const btn = e.target.closest('[data-resend]');
     if (!btn) return;
     btn.disabled = true;

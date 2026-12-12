@@ -10,6 +10,7 @@ const { catalog, priceCart, PricingError } = require('./src/pricing');
 const { stampPdf } = require('./src/stamp');
 const mailer = require('./src/mailer');
 const rates = require('./src/rates');
+const bosta = require('./src/bosta');
 
 const PORT = process.env.PORT || 3000;
 // On Render, RENDER_EXTERNAL_URL is set automatically.
@@ -95,7 +96,18 @@ function publicOrder(o) {
     status: o.status,
     createdAt: o.createdAt,
     paidAt: o.paidAt || null,
-    lines: o.lines.map(({ id, title, price }) => ({ id, title, price })),
+    lines: o.lines.map(({ id, title, price, format }) => ({ id, title, price, format: format || 'pdf' })),
+    shipping: o.needsShipping ? {
+      address: o.shipping ? bosta.addressText(o.shipping) : null,
+      status: o.shipment ? o.shipment.status : (o.status === 'paid' ? 'preparing' : 'awaiting-payment'),
+      label: o.shipment && o.shipment.trackingNumber ? bosta.stateLabel(o.shipment.state) : null,
+      state: o.shipment ? o.shipment.state || null : null,
+      exceptionReason: o.shipment ? o.shipment.exceptionReason || null : null,
+      trackingNumber: o.shipment ? o.shipment.trackingNumber || null : null,
+      trackingUrl: o.shipment && o.shipment.trackingNumber ? bosta.trackingUrl(o.shipment.trackingNumber) : null,
+      history: o.shipment && o.shipment.history ? o.shipment.history.map((h) => ({ at: h.at, label: bosta.stateLabel(h.state) })) : [],
+      items: o.printBookIds.map((bid) => (books.find((x) => x.id === bid) || { title: bid }).title),
+    } : null,
     subtotal: o.subtotal,
     discount: o.discount,
     total: o.total,
@@ -125,13 +137,40 @@ async function markPaid(order, info = {}, opts = {}) {
   if (result === 'paid') {
     Object.assign(order, paid);
     console.log(`[paid] ${order.id} ${order.total} EGP${order.promoCode ? ` (code ${order.promoCode})` : ''}`);
-    emailOrder(order); // in the background: the buyer's page never waits for the email
+    fulfillOrder(order); // in the background: the buyer's page never waits for shipping or email
   }
   return result;
 }
 
-// Sends the confirmation email with the personal download link and records the outcome on the order.
+// After payment: create the Bosta shipment for printed copies (if any), then send the confirmation email.
 const emailJobs = new Set();
+function fulfillOrder(order) {
+  const job = (async () => {
+    if (order.needsShipping) await shipOrder(order);
+    await emailOrder(order);
+  })();
+  emailJobs.add(job);
+  job.finally(() => emailJobs.delete(job));
+  return job;
+}
+
+// Creates the shipment once; records the tracking number, or the error so it can be retried from admin.
+async function shipOrder(order) {
+  if (order.shipment && order.shipment.trackingNumber) return order.shipment;
+  try {
+    const r = await bosta.createShipment(order, { baseUrl: BASE_URL, catalog: catalog() });
+    const at = new Date().toISOString();
+    order.shipment = { status: 'created', trackingNumber: r.trackingNumber, bostaId: r.bostaId, state: 10, at, history: [{ state: 10, at }] };
+    console.log(`[bosta] shipment ${r.trackingNumber} for ${order.id}`);
+  } catch (e) {
+    console.error(`[bosta] failed for ${order.id}: ${e.message}`);
+    order.shipment = { status: 'failed', at: new Date().toISOString(), error: e.message.slice(0, 300) };
+  }
+  await store.setShipment(order.id, order.shipment).catch((e) => console.error(`[bosta] could not save: ${e.message}`));
+  return order.shipment;
+}
+
+// Sends the confirmation email with the personal download link and records the outcome on the order.
 function emailOrder(order) {
   if (!mailer.enabled()) {
     if (!IS_PROD) console.log(`[email] not configured, skipped for ${order.id}`);
@@ -176,6 +215,7 @@ app.get('/api/catalog', ah(async (req, res) => {
     usd: usd ? { egpPerUsd: usd.egpPerUsd, updatedAt: usd.at, attribution: usd.attribution } : null,
     currency: c.currency,
     provider: PROVIDER,
+    printEnabled: bosta.enabled(),
     emailEnabled: mailer.enabled(),
     // never expose file names
     books: c.books.map(({ file, downloadsBase, ...b }) => ({ ...b, downloadCount: (downloadsBase || 0) + (totals[b.id] || 0) })),
@@ -223,6 +263,17 @@ app.post('/api/checkout', rateLimit(10, 60_000), ah(async (req, res) => {
     throw e;
   }
 
+  let shipping = null;
+  if (quote.needsShipping) {
+    if (!bosta.enabled()) return res.status(400).json({ error: 'النسخ المطبوعة غير متاحة حاليًا' });
+    if (!/^(\+?20)?0?1[0125]\d{8}$/.test(phone)) return res.status(400).json({ error: 'اكتب رقم موبايل مصري صحيح لمندوب الشحن' });
+    try {
+      shipping = bosta.resolveAddress(req.body.shipping);
+    } catch (e) {
+      return res.status(400).json({ error: e.message });
+    }
+  }
+
   const order = {
     id: newId(),
     token: newToken(),
@@ -230,6 +281,7 @@ app.post('/api/checkout', rateLimit(10, 60_000), ah(async (req, res) => {
     createdAt: new Date().toISOString(),
     customer: { name, email, phone },
     ...quote,
+    shipping,
     downloads: {},
     payment: { provider: PROVIDER },
   };
@@ -435,6 +487,56 @@ app.put('/api/admin/books/:bookId', requireAdmin, (req, res) => {
   req.on('error', () => fail(400, 'انقطع الرفع'));
 });
 
+// --- Shipping (printed copies) ---
+// Delivery areas for the checkout form: governorates, then areas and districts.
+app.get('/api/shipping/cities', ah(async (req, res) => {
+  bosta.refreshLocations(); // daily, in the background
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(bosta.cities());
+}));
+app.get('/api/shipping/cities/:id/zones', (req, res) => {
+  const zones = bosta.zonesOf(req.params.id);
+  if (!zones) return res.status(404).json({ error: 'المحافظة غير موجودة' });
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(zones);
+});
+
+// Bosta calls this on every status change of a shipment.
+app.post('/api/bosta/webhook', ah(async (req, res) => {
+  const secret = process.env.BOSTA_WEBHOOK_SECRET;
+  if (secret) {
+    const given = String(req.get('authorization') || '');
+    if (given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) return res.sendStatus(401);
+  } else if (IS_PROD) {
+    return res.sendStatus(401); // never accept unsigned updates on the live site
+  }
+  const b = req.body || {};
+  const order = (b.businessReference && (await store.getOrder(String(b.businessReference)))) ||
+    (b.trackingNumber && (await store.findOrderByTracking(b.trackingNumber)));
+  if (!order || !order.shipment) return res.sendStatus(200); // not ours: acknowledge so Bosta stops retrying
+  const state = Number(b.state);
+  if (!Number.isFinite(state)) return res.sendStatus(200);
+  const at = b.timeStamp ? new Date(Number(b.timeStamp)).toISOString() : new Date().toISOString();
+  const history = [...(order.shipment.history || []), { state, at }].slice(-30);
+  await store.setShipment(order.id, {
+    ...order.shipment,
+    trackingNumber: order.shipment.trackingNumber || String(b.trackingNumber || ''),
+    state, at, history,
+    exceptionReason: state === 47 ? String(b.exceptionReason || '').slice(0, 200) : null,
+    deliveredAt: state === 45 ? at : order.shipment.deliveredAt || null,
+  });
+  console.log(`[bosta] ${order.id} -> state ${state}`);
+  res.sendStatus(200);
+}));
+
+// Create the shipment again after a failure (e.g. Bosta was down or the key was missing).
+app.post('/api/admin/orders/:id/ship', requireAdmin, ah(async (req, res) => {
+  const order = await store.getOrder(req.params.id);
+  if (!order || !order.needsShipping) return res.status(404).json({ error: 'لا توجد نسخ مطبوعة في هذا الطلب' });
+  if (order.status !== 'paid') return res.status(400).json({ error: 'الطلب غير مدفوع' });
+  res.json({ shipment: await shipOrder(order) });
+}));
+
 // Send the confirmation email again (e.g. the buyer couldn't find it).
 app.post('/api/admin/orders/:id/resend-email', requireAdmin, ah(async (req, res) => {
   const order = await store.getOrder(req.params.id);
@@ -453,6 +555,14 @@ app.get('/api/admin/orders', requireAdmin, ah(async (req, res) => {
       items: o.lines.map((l) => l.title), subtotal: o.subtotal, discount: o.discount, total: o.total,
       promoCode: o.promoCode, downloads: o.downloads, link: BASE_URL + orderLink(o),
       email: o.email ? o.email.status : (o.status === 'paid' && mailer.enabled() ? 'pending' : null),
+      formats: o.lines.map((l) => l.format || 'pdf'),
+      shipping: o.needsShipping ? {
+        address: o.shipping ? bosta.addressText(o.shipping) : null,
+        status: o.shipment ? o.shipment.status : null,
+        trackingNumber: o.shipment ? o.shipment.trackingNumber || null : null,
+        label: o.shipment && o.shipment.trackingNumber ? bosta.stateLabel(o.shipment.state) : null,
+        error: o.shipment ? o.shipment.error || null : null,
+      } : null,
     }))
   );
 }));

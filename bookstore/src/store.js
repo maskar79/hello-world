@@ -55,6 +55,14 @@ function jsonStore() {
       for (const o of Object.values(db.orders)) for (const [bid, n] of Object.entries(o.downloads || {})) t[bid] = (t[bid] || 0) + n;
       return t;
     },
+    async setShipment(orderId, shipment) {
+      if (!db.orders[orderId]) return;
+      db.orders[orderId].shipment = shipment;
+      save();
+    },
+    async findOrderByTracking(trackingNumber) {
+      return clone(Object.values(db.orders).find((o) => o.shipment && String(o.shipment.trackingNumber) === String(trackingNumber)));
+    },
     async setEmail(orderId, email) {
       if (!db.orders[orderId]) return;
       db.orders[orderId].email = email;
@@ -166,6 +174,13 @@ function pgStore() {
         `SELECT d.key AS book, SUM(d.value::int) AS n FROM orders, jsonb_each_text(data->'downloads') AS d GROUP BY d.key`
       );
       return Object.fromEntries(r.rows.map((x) => [x.book, Number(x.n)]));
+    },
+    async setShipment(orderId, shipment) {
+      await pool.query(`UPDATE orders SET data = jsonb_set(data, '{shipment}', $2::jsonb) WHERE id = $1`, [orderId, JSON.stringify(shipment)]);
+    },
+    async findOrderByTracking(trackingNumber) {
+      const r = await pool.query(`SELECT data FROM orders WHERE data->'shipment'->>'trackingNumber' = $1`, [String(trackingNumber)]);
+      return r.rows[0] ? r.rows[0].data : null;
     },
     async setEmail(orderId, email) {
       await pool.query(`UPDATE orders SET data = jsonb_set(data, '{email}', $2::jsonb) WHERE id = $1`, [orderId, JSON.stringify(email)]);

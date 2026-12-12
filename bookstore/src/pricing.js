@@ -68,23 +68,38 @@ async function lookupPromo(code) {
  * @param {string[]} itemIds product ids (books and/or bundles)
  * @param {string} [promoCode]
  */
-async function priceCart(itemIds, promoCode) {
-  if (!Array.isArray(itemIds) || itemIds.length === 0) throw new PricingError('السلة فارغة');
-  let products = [...new Set(itemIds.map(String))].map((id) => {
+// Cart items are product ids ("book1", "bundle-all") for the PDF, or "<id>:print" for a printed copy.
+const parseItem = (key) => {
+  const [id, fmt] = String(key).split(':');
+  return { id, format: fmt === 'print' ? 'print' : 'pdf' };
+};
+
+async function priceCart(itemKeys, promoCode) {
+  if (!Array.isArray(itemKeys) || itemKeys.length === 0) throw new PricingError('السلة فارغة');
+  const books = catalog().books;
+  let items = [...new Set(itemKeys.map(String))].map((key) => {
+    const { id, format } = parseItem(key);
     const p = findProduct(id);
     if (!p) throw new PricingError('منتج غير معروف');
     // A part marked "soon" can't be bought, alone or through a bundle that still lists it.
-    const books = catalog().books;
     if (p.bookIds.some((bid) => (books.find((b) => b.id === bid) || {}).status === 'soon'))
       throw new PricingError('هذا الجزء لم يصدر بعد');
-    return p;
+    if (format === 'print' && !(p.printPrice > 0)) throw new PricingError('النسخة المطبوعة غير متاحة لهذا المنتج');
+    return { ...p, format };
   });
 
-  // Drop individual books already covered by a bundle in the cart.
-  const covered = new Set(products.filter((p) => p.kind === 'bundle').flatMap((p) => p.bookIds));
-  products = products.filter((p) => p.kind === 'bundle' || !covered.has(p.id));
+  // Drop individual books already covered by a bundle of the same format.
+  for (const format of ['pdf', 'print']) {
+    const covered = new Set(items.filter((p) => p.kind === 'bundle' && p.format === format).flatMap((p) => p.bookIds));
+    items = items.filter((p) => p.format !== format || p.kind === 'bundle' || !covered.has(p.id));
+  }
 
-  const lines = products.map((p) => ({ id: p.id, title: p.title, kind: p.kind, price: p.price, bookIds: p.bookIds }));
+  const lines = items.map((p) => ({
+    key: p.format === 'print' ? `${p.id}:print` : p.id,
+    id: p.id, format: p.format, title: p.title, kind: p.kind,
+    price: p.format === 'print' ? p.printPrice : p.price,
+    bookIds: p.bookIds,
+  }));
   const subtotal = lines.reduce((s, l) => s + l.price, 0);
 
   let discount = 0;
@@ -98,9 +113,11 @@ async function priceCart(itemIds, promoCode) {
   }
 
   const total = Math.max(0, subtotal - discount);
-  const bookIds = [...new Set(lines.flatMap((l) => l.bookIds))];
+  // PDFs to unlock for download, and printed books to ship (bundles expanded into their parts).
+  const bookIds = [...new Set(lines.filter((l) => l.format === 'pdf').flatMap((l) => l.bookIds))];
+  const printBookIds = lines.filter((l) => l.format === 'print').flatMap((l) => l.bookIds);
   return {
-    lines, bookIds, subtotal, discount, total,
+    lines, bookIds, printBookIds, needsShipping: printBookIds.length > 0, subtotal, discount, total,
     promoCode: promo ? promo.code : null,
     promoMaxUses: promo && promo.maxUses != null ? promo.maxUses : null,
   };

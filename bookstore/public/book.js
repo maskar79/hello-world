@@ -13,6 +13,8 @@
   const n = Number((location.pathname.match(/part-(\d+)/) || [])[1]);
   let samples = [];
   let usd = null;
+  let printEnabled = false;
+  const print = (p) => printEnabled && p && p.printPrice > 0;
   const usdAmount = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
   const usdTag = (egpValue) => (usd && egpValue > 0 ? `<small class="usd"><bdi dir="ltr">≈ $${usdAmount(egpValue / usd.egpPerUsd)}</bdi></small>` : '');
   let current = 0;
@@ -23,6 +25,7 @@
     const bundle = c.bundles.find((x) => x.bookIds.includes(b.id));
     samples = b.samples || [];
     usd = c.usd;
+    printEnabled = !!c.printEnabled;
     document.title = `${b.title} · ${b.subtitle}`;
 
     $('#book').innerHTML = `
@@ -34,15 +37,16 @@
           <p class="book-sub">${esc(b.subtitle)}</p>
           <p class="book-meta">
             ${b.pages ? `<span>${ar(b.pages)} صفحة</span>` : ''}
-            <span>نسخة PDF</span>
+            <span>${print(b) ? 'PDF أو مطبوع' : 'نسخة PDF'}</span>
             ${b.downloadCount ? `<span class="dlc">${DL_ICON}${ar(b.downloadCount)} تحميل</span>` : ''}
           </p>
-          <div class="book-price">${egp(b.price)}${usdTag(b.price)}</div>
-          <div class="hero-actions">
-            <a class="btn primary" href="/?add=${encodeURIComponent(b.id)}">أضف للسلة</a>
-            ${bundle ? `<a class="btn on-dark" href="/?add=${encodeURIComponent(bundle.id)}">أو ${TOGETHER[bundle.bookIds.length] || esc(bundle.title)} بـ ${egp(bundle.price)}</a>` : ''}
+          <div class="formats dark">
+            <a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}"><b>نسخة PDF</b><span class="fmt-price">${egp(b.price)}${usdTag(b.price)}</span><small>تحميل فوري بعد الدفع</small></a>
+            ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني داخل مصر مع بوسطة</small></a>` : ''}
           </div>
-          <p class="pdf-note">نسخة إلكترونية PDF، وليست نسخة ورقية مطبوعة · يتفعّل التحميل فور الدفع</p>
+          ${bundle ? `<p class="bundle-line">أو ${TOGETHER[bundle.bookIds.length] || esc(bundle.title)}:
+            <a href="/?add=${encodeURIComponent(bundle.id)}">PDF بـ ${egp(bundle.price)}</a>
+            ${print(bundle) ? `· <a href="/?add=${encodeURIComponent(bundle.id)}:print">مطبوعة بـ ${egp(bundle.printPrice)}</a>` : ''}</p>` : ''}
           <p class="secure-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg>دفع آمن ومشفّر عبر Paymob · الدفع بالجنيه المصري${usd ? '، والسعر بالدولار تقريبي' : ''}</p>
         </div>
       </div></section>
@@ -69,7 +73,8 @@
         ${b.quote ? `<div class="callout">«${esc(b.quote)}»</div>` : ''}
         ${b.highlights?.length ? `<h3>ماذا ستجد في الكتاب؟</h3><ul>${b.highlights.map((h) => `<li>${rich(h)}</li>`).join('')}</ul>` : ''}
         <div class="hero-actions about-buy">
-          <a class="btn primary" href="/?add=${encodeURIComponent(b.id)}">اشترِ ${esc(PARTS[n - 1] || 'الكتاب')} · ${egp(b.price)}</a>
+          <a class="btn primary" href="/?add=${encodeURIComponent(b.id)}">${esc(PARTS[n - 1] || 'الكتاب')} PDF · ${egp(b.price)}</a>
+          ${print(b) ? `<a class="btn" href="/?add=${encodeURIComponent(b.id)}:print">${esc(PARTS[n - 1] || 'الكتاب')} مطبوعًا · ${egp(b.printPrice)}</a>` : ''}
         </div>
       </div></section>`;
   }
