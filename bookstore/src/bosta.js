@@ -1,12 +1,18 @@
-// Shipping printed copies with Bosta (https://docs.bosta.co).
-//  - Delivery areas: Bosta's public city/district list, refreshed daily, with a saved copy as fallback.
-//  - After an order with printed copies is paid, a "Deliver" (type 10) shipment is created, prepaid (cod 0).
-//  - Bosta then POSTs every status change to /api/bosta/webhook.
+// Shipping printed copies with Bosta.
+// Two ways to work with Bosta (BOSTA_MODE):
+//  - "fulfillment" (default): the books are stored in Bosta's warehouse. After payment we send Bosta an
+//    order with the SKU of each book (https://docs-fulfillment.bosta.co); Bosta picks, packs and delivers
+//    it from their stock. We also read the stock so a sold-out book can't be ordered.
+//  - "delivery": the books are with us; Bosta picks each parcel up from us (https://docs.bosta.co, type 10).
+// Either way: delivery areas come from Bosta's public city/district list (refreshed daily, saved copy as
+// fallback), payment is online (cod 0), and Bosta POSTs status changes to /api/bosta/webhook.
 // SHIPPING_PROVIDER: "bosta" (needs BOSTA_API_KEY), "mock" (local testing), or "off" (printed copies hidden).
 const fs = require('fs');
 const path = require('path');
 
 const API = () => (process.env.BOSTA_BASE_URL || 'https://app.bosta.co/api/v2').replace(/\/$/, '');
+const FAPI = () => (process.env.BOSTA_FULFILLMENT_URL || 'https://api-fulfillment.bosta.co/api/v1').replace(/\/$/, '');
+const mode = () => (process.env.BOSTA_MODE || 'fulfillment').toLowerCase() === 'delivery' ? 'delivery' : 'fulfillment';
 const EGYPT_ID = '60e4482c7cb7d4bc4849c4d5';
 const SNAPSHOT = path.join(__dirname, '..', 'data', 'bosta-locations.json');
 
@@ -118,7 +124,31 @@ const STATES = {
   104: 'الشحنة مؤرشفة لدى بوسطة',
   105: 'الشحنة معلّقة مؤقتًا',
 };
-const stateLabel = (code) => STATES[code] || 'جارٍ تحديث حالة الشحنة';
+// Fulfillment orders report a status word instead of a number. Bosta documents only a few of them
+// (NEW_ORDER, CANCELLED…), so unknown words are matched by their meaning.
+const FSTATES = {
+  NEW_ORDER: 'وصل طلبك لمخزن بوسطة، وجارٍ تجهيزه',
+  PENDING: 'وصل طلبك لمخزن بوسطة، وجارٍ تجهيزه',
+  CONFIRMED: 'وصل طلبك لمخزن بوسطة، وجارٍ تجهيزه',
+  PICKUP_REQUESTED: 'تم تغليف الكتب، وفي انتظار المندوب',
+  CANCELLED: 'أُلغيت الشحنة، تواصل معنا',
+  CANCELED: 'أُلغيت الشحنة، تواصل معنا',
+};
+function stateLabel(state) {
+  if (typeof state === 'number') return STATES[state] || 'جارٍ تحديث حالة الشحنة';
+  const s = String(state || '').toUpperCase();
+  if (FSTATES[s]) return FSTATES[s];
+  if (/RETURN/.test(s)) return 'أُعيدت الشحنة، تواصل معنا';
+  if (/DELIVERED|COMPLETED/.test(s)) return 'تم توصيل الشحنة';
+  if (/OUT_FOR_DELIVERY/.test(s)) return 'الشحنة خرجت للتوصيل إليك';
+  if (/FAIL|EXCEPTION|LOST|DAMAGED|OUT_OF_STOCK|REJECT/.test(s)) return 'تأخر تجهيز أو توصيل الشحنة، وسنتابع مع بوسطة';
+  if (/SHIP|TRANSIT|FULFILLED|DISPATCH|PICKED_UP/.test(s)) return 'خرجت الشحنة من مخزن بوسطة في الطريق إليك';
+  if (/PICK|PACK|READY|PROCESS|ALLOCAT/.test(s)) return 'جارٍ تجهيز وتغليف الكتب في مخزن بوسطة';
+  return 'جارٍ تحديث حالة الشحنة';
+}
+const isDelivered = (state) => state === 45 || (typeof state === 'string' && /DELIVERED|COMPLETED/i.test(state) && !/RETURN/i.test(state));
+const isProblem = (state) => [47, 48, 49, 100, 101].includes(state) ||
+  (typeof state === 'string' && /FAIL|EXCEPTION|CANCEL|RETURN|LOST|DAMAGED|OUT_OF_STOCK|REJECT/i.test(state));
 const trackingUrl = (n) => `https://bosta.co/en-eg/tracking-shipments?shipment-number=${encodeURIComponent(n)}`;
 
 function shipmentBody(order, { baseUrl, catalog }) {
@@ -145,33 +175,118 @@ function shipmentBody(order, { baseUrl, catalog }) {
     businessReference: order.id,
     uniqueBusinessReference: order.id, // Bosta refuses a second shipment for the same order
     allowToOpenPackage: false,
-    webhookUrl: `${baseUrl}/api/bosta/webhook`,
+    webhookUrl: webhookUrl(baseUrl),
     ...(process.env.BOSTA_WEBHOOK_SECRET ? { webhookCustomHeaders: { Authorization: process.env.BOSTA_WEBHOOK_SECRET } } : {}),
     ...(process.env.BOSTA_BUSINESS_LOCATION_ID ? { businessLocationId: process.env.BOSTA_BUSINESS_LOCATION_ID } : {}),
   };
 }
 
-/** Creates the Bosta shipment. Returns { trackingNumber, bostaId }. */
-async function createShipment(order, ctx) {
-  if (provider() === 'mock') {
-    return { trackingNumber: String(Math.floor(10000000 + Math.random() * 89999999)), bostaId: `mock_${order.id}`, mock: true };
+const webhookUrl = (baseUrl) => {
+  const secret = process.env.BOSTA_WEBHOOK_SECRET;
+  // Fulfillment webhooks can't carry a custom header, so the secret travels in the URL.
+  return `${baseUrl}/api/bosta/webhook${secret && mode() === 'fulfillment' ? `?key=${encodeURIComponent(secret)}` : ''}`;
+};
+
+// The printed books of an order as warehouse items: [{ skuCode, quantity, price, title }].
+function orderItems(order, catalog) {
+  const items = {};
+  for (const id of order.printBookIds) {
+    const b = catalog.books.find((x) => x.id === id);
+    if (!b || !b.sku) throw new Error(`no SKU for ${id} in catalog.json`);
+    const it = (items[b.sku] ||= { skuCode: b.sku, quantity: 0, price: b.printPrice || 0, title: b.title });
+    it.quantity += 1;
   }
-  if (provider() !== 'bosta' || !process.env.BOSTA_API_KEY) throw new Error('Bosta is not configured (BOSTA_API_KEY)');
-  const res = await fetch(`${API()}/deliveries?apiVersion=1`, {
-    method: 'POST',
-    headers: { Authorization: process.env.BOSTA_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(shipmentBody(order, ctx)),
+  return Object.values(items);
+}
+
+function fulfillmentBody(order, { baseUrl, catalog }) {
+  const s = order.shipping;
+  const [firstName, ...rest] = order.customer.name.trim().split(/\s+/);
+  const items = orderItems(order, catalog);
+  const line = [s.firstLine, s.buildingNumber && `عقار ${s.buildingNumber}`, s.floor && `دور ${s.floor}`, s.apartment && `شقة ${s.apartment}`]
+    .filter(Boolean).join('، ');
+  return {
+    orderAlias: order.id,
+    uniqueOrderReference: order.id, // Bosta refuses a second order for the same reference
+    type: 'FORWARD',
+    items: items.map(({ skuCode, quantity, price }) => ({ skuCode, quantity, price })),
+    shippingAddress: {
+      firstLine: line.slice(0, 250), secondLine: s.secondLine || undefined,
+      cityName: s.city, cityId: s.cityId, zoneId: s.zoneId, districtId: s.districtId,
+    },
+    shipment: {
+      codAmount: 0, // already paid online through Paymob
+      note: `كتب مطبوعة مدفوعة مسبقًا، لا يُحصَّل أي مبلغ. ${items.map((i) => `${i.title} ×${i.quantity}`).join(' + ')}`.slice(0, 250),
+      allowToOpenPackage: false,
+    },
+    customer: { firstName, lastName: rest.join(' ') || firstName, mobile: order.customer.phone, email: order.customer.email },
+    externalPlatform: { platform: 'custom_api', webhookUrl: webhookUrl(baseUrl) },
+  };
+}
+
+async function bostaFetch(url, { method = 'GET', body } = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: process.env.BOSTA_API_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(20000),
   });
   const data = await res.json().catch(() => ({}));
-  const d = data.data || data;
-  if (!res.ok || data.success === false || !d.trackingNumber) {
-    throw new Error(`Bosta ${res.status}${data.errorCode ? ` (${data.errorCode})` : ''}: ${data.message || JSON.stringify(data).slice(0, 300)}`);
+  if (!res.ok || data.success === false || data.success === 'false') {
+    const msg = data.message || (Array.isArray(data.errors) && data.errors.join('; ')) || JSON.stringify(data).slice(0, 300);
+    throw new Error(`Bosta ${res.status}${data.errorCode ? ` (${data.errorCode})` : ''}: ${msg}`);
   }
-  return { trackingNumber: String(d.trackingNumber), bostaId: d._id || null };
+  return data;
 }
 
+/**
+ * Sends the printed copies to Bosta.
+ * Returns { bostaId, trackingNumber, state }. In fulfillment mode the tracking number comes later, by webhook.
+ */
+async function createShipment(order, ctx) {
+  if (provider() === 'mock') {
+    if (mode() === 'fulfillment') { orderItems(order, ctx.catalog); return { bostaId: `mock_${order.id}`, trackingNumber: null, state: 'NEW_ORDER', mock: true }; }
+    return { trackingNumber: String(Math.floor(10000000 + Math.random() * 89999999)), bostaId: `mock_${order.id}`, state: 10, mock: true };
+  }
+  if (provider() !== 'bosta' || !process.env.BOSTA_API_KEY) throw new Error('Bosta is not configured (BOSTA_API_KEY)');
+  if (mode() === 'fulfillment') {
+    const data = await bostaFetch(`${FAPI()}/orders`, { method: 'POST', body: fulfillmentBody(order, ctx) });
+    const d = data.data || {};
+    const id = (d.order && d.order.id) || d.id;
+    if (!id) throw new Error(`Bosta: no order id in reply: ${JSON.stringify(data).slice(0, 300)}`);
+    return { bostaId: String(id), trackingNumber: d.trackingNumber ? String(d.trackingNumber) : null, state: d.status || 'NEW_ORDER' };
+  }
+  const data = await bostaFetch(`${API()}/deliveries?apiVersion=1`, { method: 'POST', body: shipmentBody(order, ctx) });
+  const d = data.data || data;
+  if (!d.trackingNumber) throw new Error(`Bosta: no tracking number in reply: ${JSON.stringify(data).slice(0, 300)}`);
+  return { trackingNumber: String(d.trackingNumber), bostaId: d._id || null, state: 10 };
+}
+
+// ---------- warehouse stock (fulfillment mode) ----------
+// { [bookId]: availableQuantity } for books with a SKU; a book is missing when its stock is unknown.
+let stockCache = { at: 0, data: {} };
+async function stock(catalog) {
+  if (provider() !== 'bosta' || mode() !== 'fulfillment' || !process.env.BOSTA_API_KEY) return {};
+  if (Date.now() - stockCache.at < 5 * 60 * 1000) return stockCache.data;
+  stockCache.at = Date.now();
+  const books = catalog.books.filter((b) => b.sku && b.printPrice > 0 && b.status !== 'soon');
+  const data = {};
+  await Promise.all(books.map(async (b) => {
+    try {
+      const r = await bostaFetch(`${FAPI()}/inventory/products/${encodeURIComponent(b.sku)}`);
+      const q = Number(r.data && r.data.availableQuantity);
+      if (Number.isFinite(q)) data[b.id] = q;
+    } catch (e) {
+      console.warn(`[bosta] stock of ${b.sku} unknown: ${e.message}`); // unknown stock never blocks a sale
+    }
+  }));
+  stockCache.data = data;
+  return data;
+}
+const resetStockCache = () => { stockCache = { at: 0, data: {} }; };
+
 module.exports = {
-  provider, enabled, refreshLocations, cities, zonesOf, resolveAddress, addressText,
-  createShipment, shipmentBody, stateLabel, trackingUrl, STATES,
+  provider, mode, enabled, refreshLocations, cities, zonesOf, resolveAddress, addressText,
+  createShipment, shipmentBody, fulfillmentBody, orderItems, stock, resetStockCache,
+  stateLabel, isDelivered, isProblem, trackingUrl, STATES,
 };

@@ -331,3 +331,7 @@ input { width: 100%; padding: 9px 12px; border-radius: 4px; border: 1px solid va
 .ship-track bdi { font-family: var(--ui); font-weight: 700; }
 .ship-history { list-style: none; padding: 0; margin: 10px 0 0; font-size: .82rem; color: var(--muted); }
 .ship-history li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+
+/* Printed copy sold out in the warehouse */
+.fmt-opt.sold-out { opacity: .55; cursor: not-allowed; border-style: dashed; }
+.fmt-opt.sold-out .fmt-price { font-size: .95rem; }

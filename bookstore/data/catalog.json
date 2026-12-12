@@ -25,7 +25,8 @@
         "/samples/part1/06.webp"
       ],
       "downloadsBase": 592,
-      "printPrice": 650
+      "printPrice": 650,
+      "sku": "ISRAEEL-PART-1"
     },
     {
       "id": "book2",
@@ -51,7 +52,8 @@
         "/samples/part2/06.webp"
       ],
       "downloadsBase": 437,
-      "printPrice": 550
+      "printPrice": 550,
+      "sku": "ISRAEEL-PART-2"
     },
     {
       "id": "book3",
@@ -77,7 +79,8 @@
         "/samples/part3/06.webp"
       ],
       "downloadsBase": 351,
-      "printPrice": 550
+      "printPrice": 550,
+      "sku": "ISRAEEL-PART-3"
     },
     {
       "id": "book4",
@@ -107,5 +110,5 @@
       "printPrice": 1500
     }
   ],
-  "_help": "status: \"soon\" = يظهر الكتاب بغلافه وعليه «قريبًا» ولا يمكن شراؤه. لإتاحته: احذف سطر status، وأضفه لـ bookIds في المجموعة. samples: صور صفحات العينة (تُولَّد بـ scripts/make-samples.py). downloadsBase: رقم البداية لعداد التحميل الظاهر على الموقع، ويُضاف إليه عدد مرات التحميل الفعلية. printPrice: سعر النسخة المطبوعة (شامل الشحن داخل مصر). احذفه لإخفاء النسخة المطبوعة لهذا المنتج."
+  "_help": "status: \"soon\" = يظهر الكتاب بغلافه وعليه «قريبًا» ولا يمكن شراؤه. لإتاحته: احذف سطر status، وأضفه لـ bookIds في المجموعة. samples: صور صفحات العينة (تُولَّد بـ scripts/make-samples.py). downloadsBase: رقم البداية لعداد التحميل الظاهر على الموقع، ويُضاف إليه عدد مرات التحميل الفعلية. printPrice: سعر النسخة المطبوعة (شامل الشحن داخل مصر). احذفه لإخفاء النسخة المطبوعة لهذا المنتج. sku: كود الكتاب في مخزن بوسطة (Bosta Fulfillment)، ولازم يكون نفس الكود المسجَّل عندهم بالضبط."
 }

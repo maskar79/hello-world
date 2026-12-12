@@ -35,7 +35,10 @@
     catalog.books.find((b) => b.id === id) || catalog.bundles.find((b) => b.id === id);
   // Cart keys: "book1" is the PDF, "book1:print" the printed copy (free shipping in Egypt).
   const parseKey = (key) => { const [id, f] = String(key).split(':'); return { id, print: f === 'print' }; };
-  const printOn = (p) => !!(catalog.printEnabled && p && p.printPrice > 0);
+  const printOn = (p) => !!(catalog.printEnabled && p && p.printPrice > 0 && !p.printSoldOut);
+  // Printed copy on sale but none left in Bosta's warehouse right now.
+  const printOut = (p) => !!(catalog.printEnabled && p && p.printPrice > 0 && p.printSoldOut);
+  const soldOutOpt = () => `<div class="fmt-opt sold-out" aria-disabled="true"><b>نسخة مطبوعة</b><span class="fmt-price">نفدت مؤقتًا</span><small>متاحة قريبًا</small></div>`;
   const itemOf = (key) => {
     const { id, print } = parseKey(key);
     const p = product(id);
@@ -105,7 +108,7 @@
   function formatChoice(b) {
     const opt = (key, name, price, note) => `<button class="fmt-opt${cart.includes(key) ? ' in-cart' : ''}" type="button" data-add="${esc(key)}">
         <b>${name}</b><span class="fmt-price">${egp(price)}${usdTag(price)}</span><small>${cart.includes(key) ? 'في السلة ✓' : note}</small></button>`;
-    return `<div class="formats">${opt(b.id, 'نسخة PDF', b.price, 'تحميل فوري بعد الدفع')}${printOn(b) ? opt(`${b.id}:print`, 'نسخة مطبوعة', b.printPrice, 'شحن مجاني داخل مصر مع بوسطة') : ''}</div>`;
+    return `<div class="formats">${opt(b.id, 'نسخة PDF', b.price, 'تحميل فوري بعد الدفع')}${printOn(b) ? opt(`${b.id}:print`, 'نسخة مطبوعة', b.printPrice, 'شحن مجاني داخل مصر مع بوسطة') : printOut(b) ? soldOutOpt() : ''}</div>`;
   }
 
   function openBook(id) {

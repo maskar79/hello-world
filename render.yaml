@@ -21,13 +21,13 @@ services:
         value: "3"
       - key: DATABASE_URL         # Neon connection string (postgresql://...?sslmode=require)
         sync: false
-      # --- printed copies shipped with Bosta (see GO-LIVE.md); hidden until BOSTA_API_KEY is set ---
-      - key: BOSTA_API_KEY        # Bosta dashboard > Settings > API Integration (Read/Write key)
+      # --- printed copies stored and shipped by Bosta (see GO-LIVE.md); hidden until BOSTA_API_KEY is set ---
+      - key: BOSTA_API_KEY        # Bosta Fulfillment dashboard > Settings > API Integration
         sync: false
-      - key: BOSTA_WEBHOOK_SECRET # sent with every shipment; Bosta echoes it on status updates
+      - key: BOSTA_WEBHOOK_SECRET # sent to Bosta inside the status-update link; checked on every update
         generateValue: true
-      - key: BOSTA_BUSINESS_LOCATION_ID # optional: pickup location id; empty = your default location
-        sync: false
+      - key: BOSTA_MODE           # fulfillment = books stored in Bosta's warehouse; delivery = books kept by you
+        value: fulfillment
       # --- order confirmation email (see GO-LIVE.md) ---
       - key: RESEND_API_KEY       # or set BREVO_API_KEY instead; leave empty to send no emails
         sync: false

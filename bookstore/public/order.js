@@ -58,11 +58,14 @@
     $('#shipItems').innerHTML = s.items.map((t) => `<li>${esc(t)} <span class="fmt-tag print">مطبوع</span></li>`).join('');
     $('#shipAddr').innerHTML = s.address ? `<strong>يُشحن مجانًا إلى:</strong> ${esc(s.address)}` : '';
     const state = o.status !== 'paid' ? 'يُشحن بعد تأكيد الدفع.'
-      : s.trackingNumber ? s.label : 'جارٍ تجهيز الشحنة مع بوسطة…';
-    $('#shipState').className = `ship-state${s.state === 45 ? ' done' : ''}`;
+      : s.label || (s.status === 'failed' ? 'جارٍ تسجيل الشحنة مع بوسطة، وسنتابعها بأنفسنا' : 'جارٍ إرسال طلبك لمخزن بوسطة…');
+    $('#shipState').className = `ship-state${s.delivered ? ' done' : ''}`;
     $('#shipState').textContent = state;
     $('#shipTrack').hidden = !s.trackingNumber;
-    if (s.trackingNumber) {
+    if (!s.trackingNumber && s.label) {
+      $('#shipTrack').hidden = false;
+      $('#shipTrack').textContent = 'سيظهر رقم التتبع هنا فور خروج الشحنة من مخزن بوسطة.';
+    } else if (s.trackingNumber) {
       $('#shipTrack').innerHTML = `رقم التتبع: <bdi dir="ltr">${esc(s.trackingNumber)}</bdi> · <a href="${esc(s.trackingUrl)}" target="_blank" rel="noopener">تتبّع الشحنة على موقع بوسطة ←</a>`;
     }
     $('#shipHistory').innerHTML = s.history.slice().reverse().map((h) =>
@@ -80,8 +83,8 @@
     render(o);
     // Paymob's server callback may land a few seconds after the redirect.
     if (o.status === 'pending' && tries++ < 60) setTimeout(poll, tries < 10 ? 2000 : 5000);
-    // Right after payment the shipment is being created: check again shortly for the tracking number.
-    else if (o.status === 'paid' && o.shipping && !o.shipping.trackingNumber && tries++ < 20) setTimeout(poll, 3000);
+    // Right after payment the order is being sent to Bosta: check again shortly.
+    else if (o.status === 'paid' && o.shipping && o.shipping.status === 'preparing' && tries++ < 20) setTimeout(poll, 3000);
   }
 
   $('#copyBtn').addEventListener('click', () => {

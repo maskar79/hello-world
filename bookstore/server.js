@@ -100,8 +100,9 @@ function publicOrder(o) {
     shipping: o.needsShipping ? {
       address: o.shipping ? bosta.addressText(o.shipping) : null,
       status: o.shipment ? o.shipment.status : (o.status === 'paid' ? 'preparing' : 'awaiting-payment'),
-      label: o.shipment && o.shipment.trackingNumber ? bosta.stateLabel(o.shipment.state) : null,
+      label: o.shipment && o.shipment.status === 'created' ? bosta.stateLabel(o.shipment.state) : null,
       state: o.shipment ? o.shipment.state || null : null,
+      delivered: !!(o.shipment && bosta.isDelivered(o.shipment.state)),
       exceptionReason: o.shipment ? o.shipment.exceptionReason || null : null,
       trackingNumber: o.shipment ? o.shipment.trackingNumber || null : null,
       trackingUrl: o.shipment && o.shipment.trackingNumber ? bosta.trackingUrl(o.shipment.trackingNumber) : null,
@@ -154,14 +155,18 @@ function fulfillOrder(order) {
   return job;
 }
 
-// Creates the shipment once; records the tracking number, or the error so it can be retried from admin.
+// Sends the order to Bosta once; records Bosta's id (and tracking number when known), or the error so it
+// can be retried from admin.
 async function shipOrder(order) {
-  if (order.shipment && order.shipment.trackingNumber) return order.shipment;
+  if (order.shipment && order.shipment.status === 'created') return order.shipment;
   try {
     const r = await bosta.createShipment(order, { baseUrl: BASE_URL, catalog: catalog() });
     const at = new Date().toISOString();
-    order.shipment = { status: 'created', trackingNumber: r.trackingNumber, bostaId: r.bostaId, state: 10, at, history: [{ state: 10, at }] };
-    console.log(`[bosta] shipment ${r.trackingNumber} for ${order.id}`);
+    order.shipment = {
+      status: 'created', mode: bosta.mode(), trackingNumber: r.trackingNumber || null, bostaId: r.bostaId,
+      state: r.state, at, history: [{ state: r.state, at }],
+    };
+    console.log(`[bosta] ${bosta.mode()} order ${r.bostaId}${r.trackingNumber ? ` / ${r.trackingNumber}` : ''} for ${order.id}`);
   } catch (e) {
     console.error(`[bosta] failed for ${order.id}: ${e.message}`);
     order.shipment = { status: 'failed', at: new Date().toISOString(), error: e.message.slice(0, 300) };
@@ -209,7 +214,7 @@ async function downloadTotals() {
 
 app.get('/api/catalog', ah(async (req, res) => {
   const c = catalog();
-  const [totals, usd] = await Promise.all([downloadTotals(), rates.usdRate()]);
+  const [totals, usd, stock] = await Promise.all([downloadTotals(), rates.usdRate(), printStock()]);
   res.json({
     // Approximate dollar price shown under the EGP price; payment itself is always in EGP.
     usd: usd ? { egpPerUsd: usd.egpPerUsd, updatedAt: usd.at, attribution: usd.attribution } : null,
@@ -218,10 +223,16 @@ app.get('/api/catalog', ah(async (req, res) => {
     printEnabled: bosta.enabled(),
     emailEnabled: mailer.enabled(),
     // never expose file names
-    books: c.books.map(({ file, downloadsBase, ...b }) => ({ ...b, downloadCount: (downloadsBase || 0) + (totals[b.id] || 0) })),
-    bundles: c.bundles,
+    books: c.books.map(({ file, downloadsBase, sku, ...b }) => ({
+      ...b, downloadCount: (downloadsBase || 0) + (totals[b.id] || 0),
+      ...(stock[b.id] === 0 ? { printSoldOut: true } : {}),
+    })),
+    bundles: c.bundles.map((x) => (x.bookIds.some((id) => stock[id] === 0) ? { ...x, printSoldOut: true } : x)),
   });
 }));
+
+// Warehouse stock of printed copies (Bosta fulfillment): { bookId: available }. Never blocks the page.
+const printStock = () => bosta.stock(catalog()).catch(() => ({}));
 
 // One page per part: /part-1, /part-2 … (parts marked "soon" have no page yet).
 app.get('/part-:n', (req, res, next) => {
@@ -267,6 +278,12 @@ app.post('/api/checkout', rateLimit(10, 60_000), ah(async (req, res) => {
   if (quote.needsShipping) {
     if (!bosta.enabled()) return res.status(400).json({ error: 'النسخ المطبوعة غير متاحة حاليًا' });
     if (!/^(\+?20)?0?1[0125]\d{8}$/.test(phone)) return res.status(400).json({ error: 'اكتب رقم موبايل مصري صحيح لمندوب الشحن' });
+    const stock = await printStock();
+    const soldOut = quote.printBookIds.filter((id) => stock[id] === 0);
+    if (soldOut.length) {
+      const names = soldOut.map((id) => (catalog().books.find((b) => b.id === id) || { title: id }).title).join('، ');
+      return res.status(400).json({ error: `النسخة المطبوعة نفدت مؤقتًا: ${names}. يمكنك شراء نسخة PDF الآن.` });
+    }
     try {
       shipping = bosta.resolveAddress(req.body.shipping);
     } catch (e) {
@@ -502,28 +519,35 @@ app.get('/api/shipping/cities/:id/zones', (req, res) => {
 });
 
 // Bosta calls this on every status change of a shipment.
+// Delivery mode: { businessReference, trackingNumber, state (number), timeStamp, exceptionReason }.
+// Fulfillment mode: { id, orderAlias, trackingNumber, status (word), type, reason }; the secret is in ?key=.
 app.post('/api/bosta/webhook', ah(async (req, res) => {
   const secret = process.env.BOSTA_WEBHOOK_SECRET;
   if (secret) {
-    const given = String(req.get('authorization') || '');
+    const given = String(req.get('authorization') || req.query.key || '');
     if (given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) return res.sendStatus(401);
   } else if (IS_PROD) {
     return res.sendStatus(401); // never accept unsigned updates on the live site
   }
   const b = req.body || {};
-  const order = (b.businessReference && (await store.getOrder(String(b.businessReference)))) ||
+  const ref = b.businessReference || b.orderAlias;
+  const order = (ref && (await store.getOrder(String(ref)))) ||
     (b.trackingNumber && (await store.findOrderByTracking(b.trackingNumber)));
   if (!order || !order.shipment) return res.sendStatus(200); // not ours: acknowledge so Bosta stops retrying
-  const state = Number(b.state);
-  if (!Number.isFinite(state)) return res.sendStatus(200);
+  if (b.type && /RETURN|EXCHANGE/i.test(String(b.type))) return res.sendStatus(200); // returns are handled from Bosta's dashboard
+  const state = b.state !== undefined && b.state !== null && Number.isFinite(Number(b.state)) ? Number(b.state)
+    : typeof b.status === 'string' && b.status.trim() ? b.status.trim().toUpperCase().slice(0, 60) : null;
+  if (state === null) return res.sendStatus(200);
   const at = b.timeStamp ? new Date(Number(b.timeStamp)).toISOString() : new Date().toISOString();
-  const history = [...(order.shipment.history || []), { state, at }].slice(-30);
+  const last = (order.shipment.history || []).slice(-1)[0];
+  const history = last && last.state === state ? order.shipment.history : [...(order.shipment.history || []), { state, at }].slice(-30);
+  const reason = String(b.exceptionReason || b.reason || '').slice(0, 200);
   await store.setShipment(order.id, {
     ...order.shipment,
-    trackingNumber: order.shipment.trackingNumber || String(b.trackingNumber || ''),
+    trackingNumber: order.shipment.trackingNumber || (b.trackingNumber ? String(b.trackingNumber) : null),
     state, at, history,
-    exceptionReason: state === 47 ? String(b.exceptionReason || '').slice(0, 200) : null,
-    deliveredAt: state === 45 ? at : order.shipment.deliveredAt || null,
+    exceptionReason: bosta.isProblem(state) && reason ? reason : null,
+    deliveredAt: bosta.isDelivered(state) ? at : order.shipment.deliveredAt || null,
   });
   console.log(`[bosta] ${order.id} -> state ${state}`);
   res.sendStatus(200);
@@ -560,7 +584,8 @@ app.get('/api/admin/orders', requireAdmin, ah(async (req, res) => {
         address: o.shipping ? bosta.addressText(o.shipping) : null,
         status: o.shipment ? o.shipment.status : null,
         trackingNumber: o.shipment ? o.shipment.trackingNumber || null : null,
-        label: o.shipment && o.shipment.trackingNumber ? bosta.stateLabel(o.shipment.state) : null,
+        label: o.shipment && o.shipment.status === 'created' ? bosta.stateLabel(o.shipment.state) : null,
+        bostaId: o.shipment ? o.shipment.bostaId || null : null,
         error: o.shipment ? o.shipment.error || null : null,
       } : null,
     }))

@@ -80,7 +80,7 @@
         <td>${o.email ? `<span class="mail-state ${esc(o.email)}">${MAIL[o.email] || esc(o.email)}</span>` : '—'}
           ${o.status === 'paid' && o.email ? `<br><button class="btn small" type="button" data-resend="${esc(o.id)}">إعادة الإرسال</button>` : ''}</td>
         <td>${o.shipping ? `<small>${esc(o.shipping.address || '')}</small><br>
-          ${o.shipping.trackingNumber ? `<span class="mail-state sent">${esc(o.shipping.label || 'تم التسجيل')}</span><br><small dir="ltr">#${esc(o.shipping.trackingNumber)}</small>`
+          ${o.shipping.status === 'created' ? `<span class="mail-state sent">${esc(o.shipping.label || 'تم التسجيل')}</span><br><small dir="ltr">${o.shipping.trackingNumber ? `#${esc(o.shipping.trackingNumber)}` : `Bosta ${esc(o.shipping.bostaId || '')}`}</small>`
             : o.status === 'paid' ? `<span class="mail-state ${o.shipping.status === 'failed' ? 'failed' : 'pending'}">${o.shipping.status === 'failed' ? 'فشل تسجيل الشحنة' : 'جارٍ التسجيل'}</span>
               ${o.shipping.error ? `<br><small>${esc(o.shipping.error)}</small>` : ''}
               <br><button class="btn small" type="button" data-ship="${esc(o.id)}">تسجيل الشحنة في بوسطة</button>` : '—'}` : '—'}</td>

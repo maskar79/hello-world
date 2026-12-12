@@ -55,7 +55,7 @@ function buildOrderEmail(order, { baseUrl, catalog }) {
               <span style="display:inline-block;background:#FFD200;color:#000;font-size:12px;font-weight:700;padding:1px 8px;">نسخ مطبوعة</span><br>
               ${ship.titles.map((t) => `<strong style="color:#000;">${esc(t)}</strong>`).join('<br>')}<br>
               <span style="color:#5B6468;">تُشحن مجانًا مع بوسطة إلى:</span> ${esc(ship.address)}<br>
-              ${ship.tracking ? `<span style="color:#5B6468;">رقم التتبع:</span> <span dir="ltr" style="font-family:Arial,sans-serif;">${esc(ship.tracking)}</span> · <a href="${esc(bosta.trackingUrl(ship.tracking))}" style="color:#000;">تتبّع الشحنة</a>` : 'سيصلك رقم التتبع في صفحة طلبك فور تسجيل الشحنة.'}
+              ${ship.tracking ? `<span style="color:#5B6468;">رقم التتبع:</span> <span dir="ltr" style="font-family:Arial,sans-serif;">${esc(ship.tracking)}</span> · <a href="${esc(bosta.trackingUrl(ship.tracking))}" style="color:#000;">تتبّع الشحنة</a>` : 'سيظهر رقم التتبع في صفحة طلبك فور خروج الشحنة.'}
             </td></tr>
           </table>
         </td></tr>` : '';

@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { setupEnv, start, customer } = require('./helpers');
 
 setupEnv({
-  PAYMENT_PROVIDER: 'mock', SHIPPING_PROVIDER: 'bosta', BOSTA_API_KEY: 'bosta_test_key',
+  PAYMENT_PROVIDER: 'mock', SHIPPING_PROVIDER: 'bosta', BOSTA_MODE: 'delivery', BOSTA_API_KEY: 'bosta_test_key',
   BOSTA_WEBHOOK_SECRET: 'hook-secret', BASE_URL: 'https://shop.example',
 });
 const app = require('../server');
@@ -29,7 +29,7 @@ const cairo = locations.find((c) => c.name === 'Cairo');
 const zone = cairo.zones.find((z) => z.districts.length > 1);
 const address = { cityId: cairo.id, zoneId: zone.id, districtId: zone.districts[0].id, firstLine: '12 شارع التحرير', buildingNumber: '12', floor: '3', apartment: '7' };
 
-test('printed copies shipped with Bosta', async (t) => {
+test('printed copies shipped with Bosta (delivery mode: books kept by us)', async (t) => {
   const { server, req } = await start(app);
   t.after(() => server.close());
   const buy = (items, shipping, promoCode) => req('POST', '/api/checkout', { items, promoCode, customer, shipping });

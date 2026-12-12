@@ -90,7 +90,7 @@ test('order confirmation email', async (t) => {
     assert.equal((await req('POST', `/api/admin/orders/${id}/resend-email`)).status, 401);
   });
 
-  await t.test('printed-only order: email carries the address and tracking number, no download list', async () => {
+  await t.test('printed-only order: email carries the address and tracking note, no download list', async () => {
     const cairo = require('../data/bosta-locations.json').cities.find((c) => c.name === 'Cairo');
     const z = cairo.zones[0];
     const shipping = { cityId: cairo.id, zoneId: z.id, districtId: z.districts[0].id, firstLine: '12 شارع التحرير' };
@@ -103,7 +103,7 @@ test('order confirmation email', async (t) => {
     assert.match(m.subject, /تم تأكيد طلبك/);
     assert.match(m.html, /نسخ مطبوعة/);
     assert.match(m.html, /12 شارع التحرير/);
-    assert.match(m.html, /tracking-shipments\?shipment-number=\d+/); // mock shipping gives a tracking number
+    assert.match(m.html, /سيظهر رقم التتبع/); // from Bosta's warehouse the tracking number comes later
     assert.match(m.html, /تابع طلبك/);
     assert.doesNotMatch(m.html, /حتى ٣ مرات/);
   });

@@ -14,7 +14,8 @@
   let samples = [];
   let usd = null;
   let printEnabled = false;
-  const print = (p) => printEnabled && p && p.printPrice > 0;
+  const print = (p) => printEnabled && p && p.printPrice > 0 && !p.printSoldOut;
+  const printOut = (p) => printEnabled && p && p.printPrice > 0 && p.printSoldOut;
   const usdAmount = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
   const usdTag = (egpValue) => (usd && egpValue > 0 ? `<small class="usd"><bdi dir="ltr">≈ $${usdAmount(egpValue / usd.egpPerUsd)}</bdi></small>` : '');
   let current = 0;
@@ -42,7 +43,7 @@
           </p>
           <div class="formats dark">
             <a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}"><b>نسخة PDF</b><span class="fmt-price">${egp(b.price)}${usdTag(b.price)}</span><small>تحميل فوري بعد الدفع</small></a>
-            ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني داخل مصر مع بوسطة</small></a>` : ''}
+            ${print(b) ? `<a class="fmt-opt" href="/?add=${encodeURIComponent(b.id)}:print"><b>نسخة مطبوعة</b><span class="fmt-price">${egp(b.printPrice)}${usdTag(b.printPrice)}</span><small>شحن مجاني داخل مصر مع بوسطة</small></a>` : printOut(b) ? `<div class="fmt-opt sold-out" aria-disabled="true"><b>نسخة مطبوعة</b><span class="fmt-price">نفدت مؤقتًا</span><small>متاحة قريبًا</small></div>` : ''}
           </div>
           ${bundle ? `<p class="bundle-line">أو ${TOGETHER[bundle.bookIds.length] || esc(bundle.title)}:
             <a href="/?add=${encodeURIComponent(bundle.id)}">PDF بـ ${egp(bundle.price)}</a>
